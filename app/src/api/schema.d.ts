@@ -682,6 +682,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/random-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draw a new random split of every member of a community into groupCount groups. Registered users and moderators draw from their own community and may omit communityId; administrators must send it. Every valid split has the same probability. The result is not stored, cached or logged; each call is an independent draw */
+        post: operations["drawRandomGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1098,6 +1115,28 @@ export interface components {
              */
             serviceRevision: string;
         };
+        RandomGroupsRequest: {
+            /** @description Missing answers 422 on groupCount REQUIRED; an integer outside 2-20 answers 422 on groupCount INVALID_FORMAT; a decimal or a string makes the body unreadable and answers 422 on body INVALID_FORMAT */
+            groupCount: number;
+            /**
+             * Format: uuid
+             * @description Required for administrators (422 REQUIRED when missing); for anyone else it must be absent or match their own community, otherwise 403
+             */
+            communityId?: string;
+        };
+        RandomGroups: {
+            groups: components["schemas"]["RandomGroup"][];
+        };
+        RandomGroup: {
+            number: number;
+            /** @description Empty when the group got no member */
+            members: components["schemas"]["RandomGroupMember"][];
+        };
+        /** @description Name only; never ids, contact details or consent */
+        RandomGroupMember: {
+            givenName: string;
+            surnames?: string;
+        };
     };
     responses: {
         /** @description Not authenticated, session expired or user deleted */
@@ -1184,6 +1223,24 @@ export interface components {
         };
         /** @description The change would break an invariant or the data changed concurrently; codes COMMUNITY_NOT_EMPTY, COMMUNITY_HAS_RESPONSIBLE, COMMUNITY_HAS_HISTORY, COMMUNITY_HAS_PRIVILEGED_USERS, COMMUNITY_DEACTIVATED, RESPONSIBLE_REQUIRED, MEMBER_ALREADY_LINKED, USER_ALREADY_LINKED, MEMBER_NOT_LINKED, LAST_MODERATOR, LAST_ADMINISTRATOR, SELF_ACTION_FORBIDDEN or CONCURRENT_MODIFICATION. COMMUNITY_DEACTIVATED is returned to moderators and registered users for any operation on the existing members of a deactivated community; administrators are exempt and the own-member endpoints under /api/me/member never return it. Adding a member to, or transferring a member into, a deactivated community is rejected for every role as 422 COMMUNITY_DEACTIVATED on communityId */
         CommunityStateConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Only administrators get it, when communityId does not exist. Registered users and moderators asking for another community always get 403 FORBIDDEN, whether it exists or not */
+        RandomGroupsCommunityNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description COMMUNITY_DEACTIVATED, for every role including administrators; nothing is drawn */
+        RandomGroupsConflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2533,6 +2590,37 @@ export interface operations {
                     "application/json": components["schemas"]["Compatibility"];
                 };
             };
+        };
+    };
+    drawRandomGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RandomGroupsRequest"];
+            };
+        };
+        responses: {
+            /** @description Exactly groupCount groups numbered from 1; sizes differ by at most one and the larger groups are chosen at random. With fewer members than groups, the extra groups are empty. A community without members answers groupCount empty groups. Members inside a group are ordered by surnames, then given name */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomGroups"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RandomGroupsCommunityNotFound"];
+            409: components["responses"]["RandomGroupsConflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

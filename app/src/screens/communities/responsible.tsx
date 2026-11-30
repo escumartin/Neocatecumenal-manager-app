@@ -10,7 +10,7 @@ import { communitiesText, messageForCommunitiesFailure } from '@/i18n/es/communi
 import type { CommunityDetail, CommunityManagementApi, CommunityResult } from '@/lib/api/communities-api';
 import type { Member, MembersApi } from '@/lib/api/members-api';
 import { hapticFailure, hapticSuccess } from '@/lib/haptics';
-import { fullNameOf } from '@/screens/members/member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   communityId: string;

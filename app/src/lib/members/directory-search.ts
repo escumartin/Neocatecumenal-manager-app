@@ -1,5 +1,5 @@
 import type { Member } from '@/lib/api/members-api';
-import { fullNameOf } from '@/screens/members/member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 const COMBINING_MARKS = /\p{M}/gu;
 

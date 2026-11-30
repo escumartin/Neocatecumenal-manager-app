@@ -16,7 +16,7 @@ import type { Member, MemberManagementApi } from '@/lib/api/members-api';
 import { confirmDestructive } from '@/lib/confirm';
 import { hapticFailure, hapticSuccess } from '@/lib/haptics';
 import { CommunityConfirmation } from '@/screens/communities/confirmation';
-import { fullNameOf } from './member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   memberId: string;

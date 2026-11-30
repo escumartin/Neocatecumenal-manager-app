@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import io.github.escumartin.neocatecumenal.identity.infrastructure.in.security.OriginNotAllowedException;
 
@@ -88,8 +89,16 @@ public class ProblemDetailsHandler implements AuthenticationEntryPoint, AccessDe
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, Object>> unreadableBody() {
-        return validationFailed(List.of(fieldError("body", "INVALID_FORMAT")));
+    public ResponseEntity<Map<String, Object>> unreadableBody(HttpMessageNotReadableException exception) {
+        return validationFailed(List.of(fieldError(unreadableField(exception), "INVALID_FORMAT")));
+    }
+
+    private static String unreadableField(HttpMessageNotReadableException exception) {
+        if (exception.getCause() instanceof JacksonException cause && !cause.getPath().isEmpty()
+                && "communityId".equals(cause.getPath().getLast().getPropertyName())) {
+            return "communityId";
+        }
+        return "body";
     }
 
     @ExceptionHandler(DomainException.class)

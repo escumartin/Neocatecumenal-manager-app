@@ -195,6 +195,23 @@ class UsersControllerTest {
     }
 
     @Test
+    void anEmptyOrMalformedCommunityIdIsInvalidFormatOnCommunityIdAndCreatesNothing() throws Exception {
+        String bearer = bearerFor(user(UserRole.ADMINISTRATOR, communityA));
+        int before = countUsers();
+
+        for (String communityId : new String[] {"", "not-a-uuid"}) {
+            mockMvc.perform(asJson(post("/api/users"), bearer,
+                            "{\"name\":\"Ana\",\"role\":\"REGISTERED\",\"communityId\":\"" + communityId + "\"}"))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.errors[0].field").value("communityId"))
+                    .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"));
+        }
+
+        assertThat(countUsers()).isEqualTo(before);
+    }
+
+    @Test
     void aNumericNameIsAValidationProblemAndCreatesNothing() throws Exception {
         String bearer = bearerFor(user(UserRole.ADMINISTRATOR, communityA));
         int before = countUsers();

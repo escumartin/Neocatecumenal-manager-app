@@ -6,6 +6,9 @@ export default function DirectoryRoute() {
   return (
     <DirectoryScreen
       onOpen={(memberId) => router.push({ pathname: '/comunidad/[memberId]', params: { memberId } })}
+      onMakeGroups={(communityId) =>
+        router.push({ pathname: '/comunidad/grupos', params: communityId ? { communityId } : {} })
+      }
     />
   );
 }

@@ -36,4 +36,21 @@ class ArchitectureTest {
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }
+
+    @Test
+    void groupsHasNoPersistence() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.groups..")
+                .should().dependOnClassesThat().resideInAnyPackage("jakarta.persistence..", "org.springframework.data..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void groupsDomainDoesNotDependOnSpringOrJackson() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.groups.domain..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "com.fasterxml..",
+                        "tools.jackson..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
 }

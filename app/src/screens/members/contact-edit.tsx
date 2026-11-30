@@ -19,7 +19,7 @@ import {
 } from '@/lib/members/contact-form';
 import { ConsentSection, type ConsentChannelChoice } from './consent-section';
 import { ContactFields, contactMessages } from './contact-fields';
-import { fullNameOf } from './member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   memberId: string;
