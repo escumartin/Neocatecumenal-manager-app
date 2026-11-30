@@ -1,5 +1,6 @@
 package io.github.escumartin.neocatecumenal.identity.infrastructure.config;
 
+import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +12,12 @@ import tools.jackson.databind.type.LogicalType;
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class StrictJsonConfig {
+
+    @Bean
+    JsonMapperBuilderCustomizer rejectEmptyStringAsUuid() {
+        return builder -> builder.withCoercionConfig(UUID.class, coercion -> coercion
+                .setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail));
+    }
 
     @Bean
     JsonMapperBuilderCustomizer rejectScalarsCoercedToText() {

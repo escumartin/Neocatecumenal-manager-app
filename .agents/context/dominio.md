@@ -38,13 +38,15 @@ Herencia: no identificado < registrado < moderador < administrador.
 |---|---|---|
 | No identificado | visitante | ver noticias e iniciar sesión |
 | Registrado | hermano | ver su comunidad (directorio de contactos, Palabras, Eucaristías, Convivencias, Pasos, Peregrinaciones), generar grupos, editar su teléfono fijo, móvil y email |
-| Moderador | moderador de su comunidad | CRUD de noticias, eventos y usuarios solo de su comunidad |
-| Administrador | ostiario jefe | todo, en cualquier comunidad, más CRUD de comunidades y lugares |
+| Moderador | moderador de su comunidad | CRUD de noticias, eventos y usuarios solo de su comunidad; genera grupos aleatorios de ella |
+| Administrador | ostiario jefe | todo, en cualquier comunidad (genera grupos tras elegirla), más CRUD de comunidades y lugares |
 
 No hay autorregistro: el alta la hace un administrador o un moderador. Login con identificador numérico y contraseña.
 El identificador de acceso es de 6 dígitos (100000–999999), lo genera el sistema y es inmutable. En el primer acceso la sesión queda restringida: primero se acepta el aviso de datos y después se cambia la contraseña inicial. No hay recuperación por email: la contraseña se reasigna por el moderador (registrados de su comunidad) o por un administrador.
 
-## Bounded contexts propuestos
+## Bounded contexts
+
+Implementados: 1, 2, 3 y 7. Parcial: 4 (agenda mínima de la 001). Propuestos: 5 y 6.
 
 1. Identidad y acceso
 2. Comunidades y hermanos
@@ -74,7 +76,7 @@ El identificador de acceso es de 6 dígitos (100000–999999), lo genera el sist
 - Agenda: el moderador y el administrador gestionan eventos (Eucaristías, Palabras, Convivencias, Pasos) con reserva de lugar; el registrado los consulta.
 - Peregrinaciones: consulta por el registrado; gestión por el administrador.
 - Noticias: consulta pública; gestión por el moderador y el administrador.
-- Grupos: el registrado genera grupos aleatorios de su comunidad.
+- Grupos: el registrado y el moderador generan grupos aleatorios de su comunidad; el administrador, de la que elige.
 
 ## Fuera de alcance y futuro
 

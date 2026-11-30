@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: Neocatecumenal Manager API - Random groups (draft)
+  version: 0.5.0-draft
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+x-merge:
+  replaces: []
+  problemCodes: []
+  validationCodes: []
+tags:
+  - name: random-groups
+    description: Ephemeral random groups drawn from the members of one community; nothing is stored
+paths:
+  /api/random-groups:
+    post:
+      tags: [random-groups]
+      operationId: drawRandomGroups
+      summary: >-
+        Draw a new random split of every member of a community into groupCount groups. Registered users and moderators
+        draw from their own community and may omit communityId; administrators must send it. Every valid split has the
+        same probability. The result is not stored, cached or logged; each call is an independent draw
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RandomGroupsRequest"
+      responses:
+        "200":
+          description: >-
+            Exactly groupCount groups numbered from 1; sizes differ by at most one and the larger groups are chosen at
+            random. With fewer members than groups, the extra groups are empty. A community without members answers
+            groupCount empty groups. Members inside a group are ordered by surnames, then given name
+          headers:
+            Cache-Control:
+              description: Always no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RandomGroups"
+        "401":
+          $ref: "../../../api/openapi.yaml#/components/responses/Unauthorized"
+        "403":
+          $ref: "../../../api/openapi.yaml#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/RandomGroupsCommunityNotFound"
+        "409":
+          $ref: "#/components/responses/RandomGroupsConflict"
+        "422":
+          $ref: "../../../api/openapi.yaml#/components/responses/ValidationFailed"
+components:
+  responses:
+    RandomGroupsCommunityNotFound:
+      description: >-
+        Only administrators get it, when communityId does not exist. Registered users and moderators asking for another
+        community always get 403 FORBIDDEN, whether it exists or not
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../api/openapi.yaml#/components/schemas/Problem"
+    RandomGroupsConflict:
+      description: COMMUNITY_DEACTIVATED, for every role including administrators; nothing is drawn
+      content:
+        application/problem+json:
+          schema:
+            $ref: "../../../api/openapi.yaml#/components/schemas/Problem"
+  schemas:
+    RandomGroupsRequest:
+      type: object
+      required: [groupCount]
+      properties:
+        groupCount:
+          type: integer
+          minimum: 2
+          maximum: 20
+          description: >-
+            Missing answers 422 on groupCount REQUIRED; an integer outside 2-20 answers 422 on groupCount INVALID_FORMAT;
+            a decimal or a string makes the body unreadable and answers 422 on body INVALID_FORMAT
+        communityId:
+          type: string
+          format: uuid
+          description: >-
+            Required for administrators (422 REQUIRED when missing); for anyone else it must be absent or match their
+            own community, otherwise 403
+    RandomGroups:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RandomGroup"
+    RandomGroup:
+      type: object
+      required: [number, members]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 20
+        members:
+          type: array
+          description: Empty when the group got no member
+          items:
+            $ref: "#/components/schemas/RandomGroupMember"
+    RandomGroupMember:
+      type: object
+      required: [givenName]
+      description: Name only; never ids, contact details or consent
+      properties:
+        givenName:
+          type: string
+        surnames:
+          type: string

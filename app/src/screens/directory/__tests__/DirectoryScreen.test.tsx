@@ -6,6 +6,7 @@ import { fakeCommunitiesApi, five, renderAs } from '@/screens/communities/suppor
 import { fontSizeOf, minHeightOf } from '@/screens/bookings/support/layout-checks';
 import { useReloadOnFocus } from '@/hooks/navigation/use-reload-on-focus';
 import { communitiesText } from '@/i18n/es/communities';
+import { groupsText } from '@/i18n/es/groups';
 import { membersText } from '@/i18n/es/members';
 
 jest.mock('@/hooks/navigation/use-reload-on-focus', () => ({ useReloadOnFocus: jest.fn() }));
@@ -17,7 +18,15 @@ afterEach(() => {
 
 function directory(api = fakeMembersApi(), communitiesApi = fakeCommunitiesApi()) {
   const onOpen = jest.fn();
-  return { api, onOpen, element: <DirectoryScreen api={api} communitiesApi={communitiesApi} onOpen={onOpen} /> };
+  const onMakeGroups = jest.fn();
+  return {
+    api,
+    onOpen,
+    onMakeGroups,
+    element: (
+      <DirectoryScreen api={api} communitiesApi={communitiesApi} onOpen={onOpen} onMakeGroups={onMakeGroups} />
+    ),
+  };
 }
 
 describe('directory screen', () => {
@@ -48,6 +57,31 @@ describe('directory screen', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /Ana Pérez/ }));
 
     expect(onOpen).toHaveBeenCalledWith(ana.id);
+  });
+
+  it('offers to make groups once the directory is ready', async () => {
+    const { element, onMakeGroups } = directory();
+    await renderAs('REGISTERED', element);
+
+    await fireEvent.press(await screen.findByRole('button', { name: groupsText.generate }));
+
+    expect(onMakeGroups).toHaveBeenCalledWith(undefined);
+  });
+
+  it('hands the chosen community to the groups screen when an administrator picks one', async () => {
+    const { element, onMakeGroups } = directory();
+    await renderAs('ADMINISTRATOR', element);
+    await fireEvent.press(await screen.findByRole('radio', { name: new RegExp(communitiesText.option(five.number)) }));
+
+    await fireEvent.press(await screen.findByRole('button', { name: groupsText.generate }));
+
+    expect(onMakeGroups).toHaveBeenCalledWith(five.id);
+  });
+
+  it('does not offer to make groups while loading or when the community is deactivated', async () => {
+    const loading = directory(fakeMembersApi({ list: jest.fn().mockReturnValue(new Promise(() => undefined)) }));
+    await renderAs('REGISTERED', loading.element);
+    expect(screen.queryByRole('button', { name: groupsText.generate })).not.toBeOnTheScreen();
   });
 
   it('filters locally without accents or capitals and without asking the server again', async () => {

@@ -12,7 +12,7 @@ import { membersText } from '@/i18n/es/members';
 import type { CommunitiesApi } from '@/lib/api/communities-api';
 import type { MembersApi } from '@/lib/api/members-api';
 import { CommunityPicker } from '@/screens/users/community-picker';
-import { fullNameOf } from './member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   api?: MembersApi;

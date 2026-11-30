@@ -12,7 +12,7 @@ import { membersText, problemForMembersFailure } from '@/i18n/es/members';
 import type { Member, MemberManagementApi } from '@/lib/api/members-api';
 import type { UsersApi } from '@/lib/api/users-api';
 import { hapticFailure, hapticSuccess } from '@/lib/haptics';
-import { fullNameOf } from './member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   memberId: string;

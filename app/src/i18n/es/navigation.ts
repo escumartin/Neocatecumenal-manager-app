@@ -25,6 +25,7 @@ export const navigationText = {
   memberTransfer: 'Trasladar hermano',
   memberDataExport: 'Copia de los datos',
   directoryMember: 'Hermano',
+  groups: 'Grupos',
   management: {
     users: 'Usuarios',
     rooms: 'Salones',

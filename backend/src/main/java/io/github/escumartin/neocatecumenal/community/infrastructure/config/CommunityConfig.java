@@ -1,5 +1,6 @@
 package io.github.escumartin.neocatecumenal.community.infrastructure.config;
 
+import io.github.escumartin.neocatecumenal.community.CommunityApi;
 import io.github.escumartin.neocatecumenal.community.application.port.in.ChangeMemberContact;
 import io.github.escumartin.neocatecumenal.community.application.port.in.ChangeOwnContact;
 import io.github.escumartin.neocatecumenal.community.application.port.in.CreateCommunity;
@@ -31,6 +32,7 @@ import io.github.escumartin.neocatecumenal.community.application.port.out.Member
 import io.github.escumartin.neocatecumenal.community.application.port.out.UserDirectory;
 import io.github.escumartin.neocatecumenal.community.application.service.ChangeMemberContactService;
 import io.github.escumartin.neocatecumenal.community.application.service.ChangeOwnContactService;
+import io.github.escumartin.neocatecumenal.community.application.service.CommunityApiService;
 import io.github.escumartin.neocatecumenal.community.application.service.CreateCommunityService;
 import io.github.escumartin.neocatecumenal.community.application.service.CreateMemberService;
 import io.github.escumartin.neocatecumenal.community.application.service.DeactivateCommunityService;
@@ -179,5 +181,10 @@ class CommunityConfig {
     ExportMemberData exportMemberData(CommunityRepository communities, MemberRepository members,
             UserDirectory users, Clock clock) {
         return new ExportMemberDataService(communities, members, users, clock);
+    }
+
+    @Bean
+    CommunityApi communityApi(CommunityRepository communities, MemberRepository members) {
+        return new CommunityApiService(communities, members);
     }
 }

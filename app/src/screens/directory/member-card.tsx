@@ -7,7 +7,7 @@ import { useMember } from '@/hooks/members/use-member';
 import { membersText } from '@/i18n/es/members';
 import type { Member, MemberManagementApi } from '@/lib/api/members-api';
 import { mailLink, smsLink, telLink } from '@/lib/members/contact-links';
-import { fullNameOf } from '@/screens/members/member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   memberId: string;

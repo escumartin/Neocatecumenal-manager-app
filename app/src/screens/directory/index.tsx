@@ -11,20 +11,22 @@ import { useMembers } from '@/hooks/members/use-members';
 import { usePullToRefresh } from '@/hooks/navigation/use-pull-to-refresh';
 import { useReloadOnFocus } from '@/hooks/navigation/use-reload-on-focus';
 import { useCurrentUser } from '@/hooks/session/use-current-user';
+import { groupsText } from '@/i18n/es/groups';
 import { membersText } from '@/i18n/es/members';
 import type { CommunitiesApi } from '@/lib/api/communities-api';
 import type { MembersApi } from '@/lib/api/members-api';
 import { filterMembers } from '@/lib/members/directory-search';
-import { fullNameOf } from '@/screens/members/member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 import { CommunityPicker } from '@/screens/users/community-picker';
 
 type Props = {
   api?: MembersApi;
   communitiesApi?: CommunitiesApi;
   onOpen: (memberId: string) => void;
+  onMakeGroups: (communityId: string | undefined) => void;
 };
 
-export function DirectoryScreen({ api, communitiesApi, onOpen }: Props) {
+export function DirectoryScreen({ api, communitiesApi, onOpen, onMakeGroups }: Props) {
   const { status: sessionStatus, canChooseCommunity } = useCurrentUser();
   const [chosen, setChosen] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -63,6 +65,11 @@ export function DirectoryScreen({ api, communitiesApi, onOpen }: Props) {
       ) : null}
       {status === 'ready' && members.length === 0 ? (
         <StateView kind="empty" icon="person.2" message={membersText.directory.empty} />
+      ) : null}
+      {status === 'ready' ? (
+        <Button accessibilityLabel={groupsText.generate} onPress={() => onMakeGroups(communityId)}>
+          <Text>{groupsText.generate}</Text>
+        </Button>
       ) : null}
       {status === 'ready' && members.length > 0 ? (
         <>

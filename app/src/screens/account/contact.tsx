@@ -22,7 +22,7 @@ import {
 import type { ContactFieldName } from '@/lib/members/contact-validation';
 import { ContactNotice } from '@/screens/members/contact-notice';
 import { ContactFields, contactMessages } from '@/screens/members/contact-fields';
-import { fullNameOf } from '@/screens/members/member-name';
+import { fullNameOf } from '@/lib/members/member-name';
 
 type Props = {
   api?: MyMemberApi;

@@ -8,6 +8,7 @@ export default function ComunidadLayout() {
   return (
     <Stack screenOptions={tabStackOptions}>
       <Stack.Screen name="index" options={{ title: navigationText.tabs.comunidad }} />
+      <Stack.Screen name="grupos" options={{ ...detailStackOptions, title: navigationText.groups }} />
       <Stack.Screen name="[memberId]" options={{ ...detailStackOptions, title: navigationText.directoryMember }} />
     </Stack>
   );
