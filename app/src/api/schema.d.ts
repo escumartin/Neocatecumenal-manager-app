@@ -232,7 +232,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Directory of a community ordered by surnames, then given name; registered users and moderators see their own, administrators pass communityId. A deactivated community answers 409 COMMUNITY_DEACTIVATED except to administrators */
+        /** Directory of a community (members do not include spouse) ordered by surnames, then given name; registered users and moderators see their own, administrators pass communityId. A deactivated community answers 409 COMMUNITY_DEACTIVATED except to administrators */
         get: operations["listMembers"];
         put?: never;
         /** Add a member to an active community (moderator of that community or administrator) */
@@ -706,10 +706,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Used draws of a community, newest first, with marking date, groups and current names (moderator of that community or administrator; administrators must send communityId). Available also when the community is deactivated. Registered users get 403 */
+        /** Used draws of a community, newest first, with marking date, groups and current names (moderator of that community or administrator; administrators must send communityId). Always answered with 200, also when the community is deactivated (reading the history is allowed there, unlike marking and deleting, which get 409 COMMUNITY_DEACTIVATED). Registered users get 403 */
         get: operations["listUsedRandomGroups"];
         put?: never;
-        /** Store the draw identified by drawToken in the history of its community (moderator of that community or administrator). Members deleted or moved since the draw are left out. Marking the same draw again stores nothing new. Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community and with 409 DRAW_EXPIRED when the token is no longer valid */
+        /** Store the draw identified by drawToken in the history of its community (moderator of that community or administrator). Members deleted or moved since the draw are left out. Marking the same draw again stores nothing new. History retention is applied on marking: a community keeps its 60 most recent used draws and a draw left with fewer than 2 current members is deleted; draws are never purged by cycle. Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community and with 409 DRAW_EXPIRED when the token is no longer valid: expired, issued to another user, or belonging to a draw that was deleted or purged since (it cannot be marked again with the same token). An empty or blank drawToken is rejected with 422 on drawToken */
         post: operations["markRandomGroupsUsed"];
         delete?: never;
         options?: never;
@@ -1147,7 +1147,7 @@ export interface components {
              * @description Present only for moderators of the community and administrators
              */
             linkedUserId?: string;
-            /** @description The member's spouse; present only for moderators of the community and administrators, and absent for a single. Readable under the same rules as the member itself (on a deactivated community, only administrators). Never shown in the directory */
+            /** @description The member's spouse; present only for moderators of the community and administrators, and absent for a single. Readable under the same rules as the member itself (on a deactivated community, only administrators). Returned by getMember and the data export; listMembers does not include it */
             spouse?: components["schemas"]["MemberSummary"];
         };
         /** @description Who recorded the decision. MEMBER is the member themself and carries no name; for MODERATOR or ADMINISTRATOR, name is that user's display name and nothing else; once that user is deleted, deleted is true, name is absent and the client shows «usuario eliminado» */
@@ -1211,7 +1211,7 @@ export interface components {
             groups: components["schemas"]["RandomGroup"][];
             /** @description True when keeping couples together left two groups two members apart; absent means false */
             unevenSizes?: boolean;
-            /** @description Opaque, valid for 12 hours; send it to markRandomGroupsUsed. Present only for the moderator of the community and administrators. Never store it */
+            /** @description Opaque, valid for 12 hours; send it to markRandomGroupsUsed. Present only for the moderator of the community and administrators, and only when the draw has at least 2 members: absent for a draw with fewer than 2 members (for example an empty or one-member community). Bound to the user who requested the draw. Never store it */
             drawToken?: string;
         };
         RandomGroup: {
@@ -1227,6 +1227,7 @@ export interface components {
             marriedWithNext?: boolean;
         };
         MarkRandomGroupsUsedRequest: {
+            /** @description Token received with the draw, valid only for the user who requested it. Empty or blank is rejected with 422 */
             drawToken: string;
         };
         UsedRandomGroups: {
@@ -2736,7 +2737,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Exactly groupCount groups numbered from 1. With keepCouplesTogether sizes differ by at most one, or by two when there are not enough singles, and then unevenSizes is true; with fewer units than groups the extra groups are empty. Without it sizes differ by at most one. Members inside a group are ordered by surnames, then given name; the two spouses of a couple sharing a group are adjacent, at the position of the first one, and the first carries marriedWithNext. drawToken is present only for the moderator of that community and for administrators */
+            /** @description Exactly groupCount groups numbered from 1. With keepCouplesTogether sizes differ by at most one, or by two when there are not enough singles, and then unevenSizes is true; with fewer units than groups the extra groups are empty. Without it sizes differ by at most one. Members inside a group are ordered by surnames, then given name; the two spouses of a couple sharing a group are adjacent, at the position of the first one, and the first carries marriedWithNext. drawToken is present only for the moderator of that community and for administrators, and only when the draw has at least 2 members */
             200: {
                 headers: {
                     /** @description Always no-store */
