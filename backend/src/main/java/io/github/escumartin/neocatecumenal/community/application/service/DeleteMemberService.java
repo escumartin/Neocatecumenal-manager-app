@@ -1,13 +1,13 @@
 package io.github.escumartin.neocatecumenal.community.application.service;
 
+import io.github.escumartin.neocatecumenal.community.MemberDeleted;
 import io.github.escumartin.neocatecumenal.community.application.port.in.DeleteMember;
+import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityEvents;
 import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityRepository;
 import io.github.escumartin.neocatecumenal.community.application.port.out.ErasureRecords;
 import io.github.escumartin.neocatecumenal.community.application.port.out.MemberRepository;
 import io.github.escumartin.neocatecumenal.community.application.port.out.UserDirectory;
 import io.github.escumartin.neocatecumenal.community.domain.Actor;
-import io.github.escumartin.neocatecumenal.community.domain.Community;
-import io.github.escumartin.neocatecumenal.community.domain.CommunityNotFound;
 import io.github.escumartin.neocatecumenal.community.domain.LinkedUser;
 import io.github.escumartin.neocatecumenal.community.domain.Member;
 import io.github.escumartin.neocatecumenal.community.domain.MemberAccessPolicy;
@@ -28,28 +28,37 @@ public class DeleteMemberService implements DeleteMember {
     private final UserDirectory users;
     private final ErasureRecords erasures;
     private final Clock clock;
+    private final CommunityEvents events;
 
     public DeleteMemberService(CommunityRepository communities, MemberRepository members, UserDirectory users,
-            ErasureRecords erasures, Clock clock) {
+            ErasureRecords erasures, Clock clock, CommunityEvents events) {
         this.communities = communities;
         this.members = members;
         this.users = users;
         this.erasures = erasures;
         this.clock = clock;
+        this.events = events;
     }
 
     @Override
     @Transactional
     public void delete(Actor actor, MemberId id) {
-        Member member = MemberLocks.lockedForManagement(actor, communities, members, id);
+        MemberLocks.LockedCouple couple = MemberLocks.lockedCouple(actor, communities, members, id,
+                Member::spouse);
+        MemberAccessPolicy.requireDirectoryAvailable(actor, couple.community().status());
+        Member member = couple.member();
         Optional<UserId> linkedUserId = member.linkedUserId();
         Optional<LinkedUser> linkedUser = linkedUserId.flatMap(users::lockUser);
         MemberAccessPolicy.requireCanDelete(actor, member.communityId(), linkedUser);
-        Community community = communities.findById(member.communityId()).orElseThrow(CommunityNotFound::new);
-        member.checkDeletable(community);
+        member.checkDeletable(couple.community());
         linkedUser.ifPresent(user -> users.deleteUser(user.id()));
+        couple.counterpart().ifPresent(spouse -> {
+            spouse.divorce();
+            members.save(spouse);
+        });
         members.delete(id);
         erasures.recordMember(id, clock.instant());
+        events.publish(new MemberDeleted(id.value(), member.communityId().value()));
         log.atInfo().addKeyValue("actorId", actor.id().value())
                 .addKeyValue("userDeleted", linkedUser.isPresent()).log("Hermano borrado");
     }

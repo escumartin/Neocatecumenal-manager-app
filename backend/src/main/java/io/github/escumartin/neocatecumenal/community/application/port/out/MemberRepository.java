@@ -22,4 +22,6 @@ public interface MemberRepository {
     long countIn(CommunityId communityId);
 
     Optional<Member> findByLinkedUser(UserId userId);
+
+    void clearSpouseReferencesTo(MemberId id);
 }

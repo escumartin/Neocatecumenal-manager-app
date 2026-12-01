@@ -32,6 +32,12 @@ export const linked: Member = {
   linkedUserId: '6f1c1f1e-0000-4000-8000-000000000099',
 };
 
+export const married: Member = {
+  ...ana,
+  id: '6f1c1f1e-0000-4000-8000-000000000045',
+  spouse: { id: luis.id, givenName: luis.givenName, surnames: luis.surnames },
+};
+
 export function exportOf(member: Member): MemberDataExport {
   return {
     member,
@@ -77,6 +83,8 @@ export function fakeMembersApi(
     changeContact: jest.fn().mockResolvedValue({ ok: true, member: ana }),
     link: jest.fn().mockResolvedValue({ ok: true, member: linked }),
     unlink: jest.fn().mockResolvedValue({ ok: true }),
+    registerMarriage: jest.fn().mockResolvedValue({ ok: true, member: married }),
+    dissolveMarriage: jest.fn().mockResolvedValue({ ok: true }),
     transfer: jest.fn().mockResolvedValue({ ok: true, member: ana }),
     remove: jest.fn().mockResolvedValue({ ok: true }),
     exportData: jest.fn().mockResolvedValue({ ok: true, data: exportOf(ana) }),

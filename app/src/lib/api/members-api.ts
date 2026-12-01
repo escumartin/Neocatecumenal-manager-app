@@ -29,6 +29,8 @@ export type MemberManagementApi = {
   changeContact: (memberId: string, input: MemberContactInput) => Promise<MemberResult>;
   link: (memberId: string, userId: string) => Promise<MemberResult>;
   unlink: (memberId: string) => Promise<MemberOutcome>;
+  registerMarriage: (memberId: string, spouseId: string) => Promise<MemberResult>;
+  dissolveMarriage: (memberId: string) => Promise<MemberOutcome>;
   transfer: (memberId: string, communityId: string) => Promise<MemberResult>;
   remove: (memberId: string) => Promise<MemberOutcome>;
   exportData: (memberId: string) => Promise<MemberDataResult>;
@@ -90,6 +92,19 @@ export function createMembersApi(client: ApiClient): MembersApi & MemberManageme
     },
     async unlink(memberId) {
       const { error, response } = await client.DELETE('/api/members/{memberId}/link', {
+        params: { path: { memberId } },
+      });
+      return response.ok ? { ok: true } : failure(error, response);
+    },
+    async registerMarriage(memberId, spouseId) {
+      const { data, error, response } = await client.PUT('/api/members/{memberId}/spouse', {
+        params: { path: { memberId } },
+        body: { spouseId },
+      });
+      return data ? { ok: true, member: data } : failure(error, response);
+    },
+    async dissolveMarriage(memberId) {
+      const { error, response } = await client.DELETE('/api/members/{memberId}/spouse', {
         params: { path: { memberId } },
       });
       return response.ok ? { ok: true } : failure(error, response);

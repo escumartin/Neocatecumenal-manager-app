@@ -63,6 +63,22 @@ final class CommunityApiFixture {
         return id;
     }
 
+    UUID member(UUID communityId, String givenName, String surnames) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into community_member (id, community_id, given_name, surnames, version) "
+                + "values (?, ?, ?, ?, 0)", id, communityId, givenName, surnames);
+        return id;
+    }
+
+    void marry(UUID first, UUID second) {
+        jdbc.update("update community_member set spouse_id = ? where id = ?", second, first);
+        jdbc.update("update community_member set spouse_id = ? where id = ?", first, second);
+    }
+
+    void deactivate(UUID communityId) {
+        jdbc.update("update community set status = 'DEACTIVATED' where id = ?", communityId);
+    }
+
     void designateResponsible(UUID communityId, UUID memberId) {
         jdbc.update("update community set responsible_member_id = ? where id = ?", memberId, communityId);
     }

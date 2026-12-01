@@ -1,10 +1,10 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { GroupsScreen } from '../index';
-import { deferred, emptyGroups, fakeRandomGroupsApi } from '../support/test-support';
+import { coupleGroups, deferred, emptyGroups, fakeRandomGroupsApi } from '../support/test-support';
 import { groupsText } from '@/i18n/es/groups';
 import { renderAs } from '@/screens/communities/support/test-support';
-import { fontSizeOf } from '@/screens/bookings/support/layout-checks';
+import { fontSizeOf, minHeightOf } from '@/screens/bookings/support/layout-checks';
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn().mockResolvedValue(null),
@@ -32,7 +32,7 @@ describe('groups screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
 
     expect(await screen.findAllByTestId('group-card')).toHaveLength(3);
-    expect(api.draw).toHaveBeenCalledWith(3, undefined);
+    expect(api.draw).toHaveBeenCalledWith(3, undefined, true);
     expect(screen.getByText(groupsText.group(1))).toBeOnTheScreen();
     expect(screen.getByText('Ana Pérez')).toBeOnTheScreen();
     expect(screen.getByText('Marta')).toBeOnTheScreen();
@@ -108,7 +108,7 @@ describe('groups screen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: groupsText.retry }));
 
-    expect(draw).toHaveBeenLastCalledWith(2, undefined);
+    expect(draw).toHaveBeenLastCalledWith(2, undefined, true);
   });
 
   it('shows the count label as visible text', async () => {
@@ -145,5 +145,109 @@ describe('groups screen', () => {
     await screen.findAllByTestId('group-card');
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('shows the no-split-couples switch on at the start with its label and state', async () => {
+    await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi()} />);
+
+    const row = screen.getByRole('switch', { name: groupsText.keepCouples });
+
+    expect(row).toBeChecked();
+    expect(screen.getByText(groupsText.keepCouples)).toBeOnTheScreen();
+    expect(minHeightOf(row)).toBeGreaterThanOrEqual(48);
+  });
+
+  it('draws keeping couples together while the switch is on', async () => {
+    const api = fakeRandomGroupsApi();
+    await renderAs('REGISTERED', <GroupsScreen api={api} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+
+    await screen.findAllByTestId('group-card');
+    expect(api.draw).toHaveBeenCalledWith(2, undefined, true);
+  });
+
+  it('draws without keeping couples once the switch is turned off', async () => {
+    const api = fakeRandomGroupsApi();
+    await renderAs('REGISTERED', <GroupsScreen api={api} />);
+    await fireEvent.press(screen.getByRole('switch', { name: groupsText.keepCouples }));
+
+    expect(screen.getByRole('switch', { name: groupsText.keepCouples })).not.toBeChecked();
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+
+    await screen.findAllByTestId('group-card');
+    expect(api.draw).toHaveBeenCalledWith(2, undefined, false);
+  });
+
+  it('shows the switch on again every time the screen is mounted, without storing it', async () => {
+    const setItem = jest.spyOn(Storage.prototype, 'setItem');
+    const first = await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi()} />);
+    await fireEvent.press(screen.getByRole('switch', { name: groupsText.keepCouples }));
+    await first.unmount();
+
+    await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi()} />);
+
+    expect(screen.getByRole('switch', { name: groupsText.keepCouples })).toBeChecked();
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('redraws with the option that produced the shown result', async () => {
+    const api = fakeRandomGroupsApi();
+    await renderAs('REGISTERED', <GroupsScreen api={api} />);
+    await fireEvent.press(screen.getByRole('switch', { name: groupsText.keepCouples }));
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+    await screen.findAllByTestId('group-card');
+    await fireEvent.press(screen.getByRole('switch', { name: groupsText.keepCouples }));
+
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.redraw }));
+
+    expect(api.draw).toHaveBeenLastCalledWith(2, undefined, false);
+  });
+
+  it('warns in words that the sizes are uneven only when the server says so', async () => {
+    const draw = jest.fn().mockResolvedValue({ ok: true, groups: coupleGroups, unevenSizes: true });
+    await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi({ draw })} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+
+    const notice = await screen.findByText(groupsText.unevenSizes);
+    expect(notice.props.role).toBe('status');
+    expect(fontSizeOf(notice)).toBeGreaterThanOrEqual(18);
+  });
+
+  it('shows no size warning for an even result', async () => {
+    await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi()} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+
+    await screen.findAllByTestId('group-card');
+    expect(screen.queryByText(groupsText.unevenSizes)).not.toBeOnTheScreen();
+  });
+
+  it('removes the size warning when the next draw is even', async () => {
+    const draw = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: true, groups: coupleGroups, unevenSizes: true })
+      .mockResolvedValueOnce({ ok: true, groups: coupleGroups, unevenSizes: false });
+    await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi({ draw })} />);
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+    await screen.findByText(groupsText.unevenSizes);
+
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.redraw }));
+
+    await screen.findAllByTestId('group-card');
+    expect(screen.queryByText(groupsText.unevenSizes)).not.toBeOnTheScreen();
+  });
+
+  it('shows a couple that shares a group as one line marked as a marriage', async () => {
+    const draw = jest.fn().mockResolvedValue({ ok: true, groups: coupleGroups, unevenSizes: false });
+    await renderAs('REGISTERED', <GroupsScreen api={fakeRandomGroupsApi({ draw })} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
+
+    expect(await screen.findByText('Ana Pérez y Luis Gómez (matrimonio)')).toBeOnTheScreen();
+    expect(screen.getByText('Marta')).toBeOnTheScreen();
+    expect(screen.getByText('Luis Álvarez')).toBeOnTheScreen();
   });
 });

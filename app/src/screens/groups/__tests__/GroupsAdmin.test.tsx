@@ -40,7 +40,7 @@ describe('groups screen for administrators', () => {
     await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
 
     expect(await screen.findAllByTestId('group-card')).toHaveLength(3);
-    expect(api.draw).toHaveBeenCalledWith(2, five.id);
+    expect(api.draw).toHaveBeenCalledWith(2, five.id, true);
     expect(screen.queryByText(groupsText.chooseCommunity)).not.toBeOnTheScreen();
   });
 
@@ -51,7 +51,7 @@ describe('groups screen for administrators', () => {
     expect(await screen.findByRole('radio', { name: new RegExp(communitiesText.option(five.number)) })).toBeChecked();
     await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
 
-    expect(api.draw).toHaveBeenCalledWith(2, five.id);
+    expect(api.draw).toHaveBeenCalledWith(2, five.id, true);
   });
 
   it('drops the result when another community is chosen', async () => {
@@ -91,7 +91,7 @@ describe('groups screen for administrators', () => {
       expect(screen.queryByText(groupsText.chooseCommunity)).not.toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
 
-      expect(api.draw).toHaveBeenCalledWith(2, undefined);
+      expect(api.draw).toHaveBeenCalledWith(2, undefined, true);
     },
   );
 });

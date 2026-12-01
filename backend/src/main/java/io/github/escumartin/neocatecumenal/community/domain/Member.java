@@ -19,9 +19,10 @@ public final class Member {
     private final Map<ContactField, String> contact;
     private final List<ConsentRecord> consents;
     private UserId linkedUserId;
+    private MemberId spouse;
 
     private Member(MemberId id, CommunityId communityId, PersonName name, Map<ContactField, String> contact,
-            List<ConsentRecord> consents, UserId linkedUserId) {
+            List<ConsentRecord> consents, UserId linkedUserId, MemberId spouse) {
         this.id = Objects.requireNonNull(id);
         this.communityId = Objects.requireNonNull(communityId);
         this.name = Objects.requireNonNull(name);
@@ -29,19 +30,26 @@ public final class Member {
         this.contact.putAll(contact);
         this.consents = new ArrayList<>(consents);
         this.linkedUserId = linkedUserId;
+        this.spouse = spouse;
     }
 
     public static Member register(MemberId id, Community community, PersonName name,
             Optional<ContactChange> contact, Optional<ConsentContext> consent, Instant now) {
         community.checkAcceptsNewMembers();
-        Member member = new Member(id, community.id(), name, Map.of(), List.of(), null);
+        Member member = new Member(id, community.id(), name, Map.of(), List.of(), null, null);
         contact.ifPresent(change -> member.changeContact(change, consent, now));
         return member;
     }
 
     public static Member restore(MemberId id, CommunityId communityId, PersonName name,
             Map<ContactField, String> contact, List<ConsentRecord> consents, Optional<UserId> linkedUserId) {
-        return new Member(id, communityId, name, contact, consents, linkedUserId.orElse(null));
+        return restore(id, communityId, name, contact, consents, linkedUserId, Optional.empty());
+    }
+
+    public static Member restore(MemberId id, CommunityId communityId, PersonName name,
+            Map<ContactField, String> contact, List<ConsentRecord> consents, Optional<UserId> linkedUserId,
+            Optional<MemberId> spouse) {
+        return new Member(id, communityId, name, contact, consents, linkedUserId.orElse(null), spouse.orElse(null));
     }
 
     public void rename(PersonName newName) {
@@ -56,6 +64,14 @@ public final class Member {
             throw new CommunityDomainException("MEMBER_ALREADY_LINKED");
         }
         this.linkedUserId = user.id();
+    }
+
+    public void divorce() {
+        this.spouse = null;
+    }
+
+    void marryTo(MemberId spouseId) {
+        this.spouse = Objects.requireNonNull(spouseId);
     }
 
     public void unlink() {
@@ -77,6 +93,7 @@ public final class Member {
             throw new CommunityDomainException("RESPONSIBLE_REQUIRED");
         }
         this.communityId = target.id();
+        this.spouse = null;
     }
 
     public void checkDeletable(Community community) {
@@ -158,5 +175,9 @@ public final class Member {
 
     public Optional<UserId> linkedUserId() {
         return Optional.ofNullable(linkedUserId);
+    }
+
+    public Optional<MemberId> spouse() {
+        return Optional.ofNullable(spouse);
     }
 }

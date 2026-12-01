@@ -129,4 +129,13 @@ describe('member card screen', () => {
       expect(fontSizeOf(text)).toBeGreaterThanOrEqual(18);
     }
   });
+
+  it('does not show the marriage of the member', async () => {
+    const { element } = card({ ...ana, spouse: { id: 'spouse-id', givenName: 'Raúl', surnames: 'Gómez' } });
+    await renderAs('MODERATOR', element);
+
+    expect(await screen.findByRole('heading', { name: 'Ana Pérez' })).toBeOnTheScreen();
+    expect(screen.queryByText(/Raúl/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(new RegExp(membersText.marriage.row))).not.toBeOnTheScreen();
+  });
 });

@@ -104,11 +104,24 @@ start_postgres() {
   compose up -d --wait --wait-timeout 120 postgres >/dev/null 2>&1
 }
 
+migration_files() {
+  local file version
+  for file in "$root"/backend/src/main/resources/db/migration/V*.sql; do
+    version="${file##*/V}"
+    printf '%s %s\n' "${version%%__*}" "$file"
+  done | sort -n
+}
+
+load_schema_until() {
+  local limit="$1" version file
+  while read -r version file; do
+    [ "$version" -le "$limit" ] || break
+    psql_in neocatecumenal <"$file" >/dev/null || return 1
+  done < <(migration_files)
+}
+
 load_schema() {
-  local migration
-  for migration in "$root"/backend/src/main/resources/db/migration/V*.sql; do
-    psql_in neocatecumenal <"$migration" >/dev/null || return 1
-  done
+  load_schema_until 999999
 }
 
 days_ago() {

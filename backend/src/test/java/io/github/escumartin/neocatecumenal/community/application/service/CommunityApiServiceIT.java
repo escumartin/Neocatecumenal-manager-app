@@ -17,6 +17,7 @@ import io.github.escumartin.neocatecumenal.identity.domain.UserRole;
 import java.lang.reflect.Method;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -79,6 +80,15 @@ class CommunityApiServiceIT {
                 new PrivacyConsent("v1", Instant.now()))).id().value();
     }
 
+    private static List<String> names(CommunityRoster roster) {
+        return roster.members().stream().map(RosterMember::givenName).toList();
+    }
+
+    private void marry(UUID first, UUID second) {
+        jdbc.update("update community_member set spouse_id = ? where id = ?", second, first);
+        jdbc.update("update community_member set spouse_id = ? where id = ?", first, second);
+    }
+
     @Test
     void membersComeInDirectoryOrderBySurnamesThenGivenNameAndSurnamelessByGivenName() {
         UUID home = community(1, true);
@@ -90,24 +100,21 @@ class CommunityApiServiceIT {
 
         CommunityRoster roster = communityApi.roster(home).orElseThrow();
 
-        assertThat(roster.members()).containsExactly(
-                new RosterMember("Carlos", Optional.of("Álvarez")),
-                new RosterMember("Beatriz", Optional.empty()),
-                new RosterMember("Ana", Optional.of("Pérez")),
-                new RosterMember("Zoe", Optional.of("Pérez")),
-                new RosterMember("Luis", Optional.of("Zapata")));
+        assertThat(names(roster)).containsExactly("Carlos", "Beatriz", "Ana", "Zoe", "Luis");
+        assertThat(roster.members().get(0).surnames()).contains("Álvarez");
         assertThat(roster.active()).isTrue();
     }
 
     @Test
     void aDeactivatedCommunityIsReturnedInactiveWithItsMembers() {
         UUID closed = community(2, false);
-        member(closed, "Ana", "Pérez");
+        UUID ana = member(closed, "Ana", "Pérez");
 
         CommunityRoster roster = communityApi.roster(closed).orElseThrow();
 
         assertThat(roster.active()).isFalse();
-        assertThat(roster.members()).containsExactly(new RosterMember("Ana", Optional.of("Pérez")));
+        assertThat(roster.members()).containsExactly(new RosterMember(ana, "Ana", Optional.of("Pérez"),
+                Optional.empty()));
     }
 
     @Test
@@ -116,14 +123,13 @@ class CommunityApiServiceIT {
     }
 
     @Test
-    void homonymousMembersAreKeptAsTwoRows() {
+    void homonymousMembersAreKeptAsTwoRowsWithDifferentIds() {
         UUID home = community(3, true);
-        member(home, "Eva", "Ruiz");
-        member(home, "Eva", "Ruiz");
+        UUID first = member(home, "Eva", "Ruiz");
+        UUID second = member(home, "Eva", "Ruiz");
 
-        assertThat(communityApi.roster(home).orElseThrow().members())
-                .containsExactly(new RosterMember("Eva", Optional.of("Ruiz")),
-                        new RosterMember("Eva", Optional.of("Ruiz")));
+        assertThat(communityApi.roster(home).orElseThrow().members()).extracting(RosterMember::id)
+                .containsExactlyInAnyOrder(first, second);
     }
 
     @Test
@@ -143,8 +149,7 @@ class CommunityApiServiceIT {
         user(home);
         jdbc.update("update community_member set user_id = ? where id = ?", linkedUser, linked);
 
-        assertThat(communityApi.roster(home).orElseThrow().members()).containsExactly(
-                new RosterMember("Ana", Optional.of("Pérez")), new RosterMember("Luis", Optional.of("Zapata")));
+        assertThat(names(communityApi.roster(home).orElseThrow())).containsExactly("Ana", "Luis");
     }
 
     @Test
@@ -154,14 +159,13 @@ class CommunityApiServiceIT {
         member(home, "Ana", "Pérez");
         member(away, "Luis", "Zapata");
 
-        assertThat(communityApi.roster(home).orElseThrow().members())
-                .containsExactly(new RosterMember("Ana", Optional.of("Pérez")));
+        assertThat(names(communityApi.roster(home).orElseThrow())).containsExactly("Ana");
     }
 
     @Test
-    void rosterMemberCarriesOnlyGivenNameAndSurnames() {
+    void rosterMemberCarriesOnlyIdNamesAndSpouseId() {
         assertThat(Arrays.stream(RosterMember.class.getRecordComponents()).map(component -> component.getName()))
-                .containsExactly("givenName", "surnames");
+                .containsExactly("id", "givenName", "surnames", "spouseId");
         assertThat(Arrays.stream(CommunityRoster.class.getRecordComponents()).map(component -> component.getName()))
                 .containsExactly("active", "members");
     }
@@ -169,6 +173,70 @@ class CommunityApiServiceIT {
     @Test
     void rosterRunsInAReadOnlyTransaction() throws NoSuchMethodException {
         Method method = CommunityApiService.class.getMethod("roster", UUID.class);
+
+        assertThat(method.getAnnotation(Transactional.class)).isNotNull();
+        assertThat(method.getAnnotation(Transactional.class).readOnly()).isTrue();
+    }
+
+    @Test
+    void reciprocalSpousesOfTheSameCommunityCarryEachOthersId() {
+        UUID home = community(8, true);
+        UUID ana = member(home, "Ana", "Pérez");
+        UUID luis = member(home, "Luis", "Pérez");
+        member(home, "Eva", "Ruiz");
+        marry(ana, luis);
+
+        List<RosterMember> members = communityApi.roster(home).orElseThrow().members();
+
+        assertThat(members).filteredOn(member -> member.id().equals(ana)).singleElement()
+                .satisfies(member -> assertThat(member.spouseId()).contains(luis));
+        assertThat(members).filteredOn(member -> member.id().equals(luis)).singleElement()
+                .satisfies(member -> assertThat(member.spouseId()).contains(ana));
+        assertThat(members).filteredOn(member -> member.givenName().equals("Eva")).singleElement()
+                .satisfies(member -> assertThat(member.spouseId()).isEmpty());
+    }
+
+    @Test
+    void aLinkThatIsNotReciprocalIsReadAsSingle() {
+        UUID home = community(9, true);
+        UUID ana = member(home, "Ana", "Pérez");
+        UUID luis = member(home, "Luis", "Pérez");
+        jdbc.update("update community_member set spouse_id = ? where id = ?", luis, ana);
+
+        assertThat(communityApi.roster(home).orElseThrow().members()).allSatisfy(
+                member -> assertThat(member.spouseId()).isEmpty());
+    }
+
+    @Test
+    void aLinkCrossingCommunitiesIsReadAsSingleOnBothSides() {
+        UUID home = community(10, true);
+        UUID away = community(11, true);
+        UUID ana = member(home, "Ana", "Pérez");
+        UUID luis = member(away, "Luis", "Pérez");
+        marry(ana, luis);
+
+        assertThat(communityApi.roster(home).orElseThrow().members()).singleElement()
+                .satisfies(member -> assertThat(member.spouseId()).isEmpty());
+        assertThat(communityApi.roster(away).orElseThrow().members()).singleElement()
+                .satisfies(member -> assertThat(member.spouseId()).isEmpty());
+    }
+
+    @Test
+    void theCommunityOfAMemberIsReturned() {
+        UUID home = community(12, true);
+        UUID ana = member(home, "Ana", "Pérez");
+
+        assertThat(communityApi.communityOfMember(ana)).contains(home);
+    }
+
+    @Test
+    void theCommunityOfAnUnknownMemberIsEmpty() {
+        assertThat(communityApi.communityOfMember(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void communityOfMemberRunsInAReadOnlyTransaction() throws NoSuchMethodException {
+        Method method = CommunityApiService.class.getMethod("communityOfMember", UUID.class);
 
         assertThat(method.getAnnotation(Transactional.class)).isNotNull();
         assertThat(method.getAnnotation(Transactional.class).readOnly()).isTrue();

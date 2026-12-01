@@ -19,7 +19,7 @@ describe('useRandomGroups community', () => {
       await result.current.generate(3);
     });
 
-    expect(api.draw).toHaveBeenCalledWith(3, 'community-a');
+    expect(api.draw).toHaveBeenCalledWith(3, 'community-a', true);
   });
 
   it('goes back to idle and drops the result when the community changes', async () => {

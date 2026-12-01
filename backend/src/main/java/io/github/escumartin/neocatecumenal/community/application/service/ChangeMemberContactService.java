@@ -50,6 +50,6 @@ public class ChangeMemberContactService implements ChangeMemberContact {
         log.atInfo().addKeyValue("actorId", actor.id().value())
                 .addKeyValue("consentRecorded", member.consents().size() > consentsBefore)
                 .addKeyValue("fields", change.fieldNames()).log("Contacto de hermano actualizado");
-        return new MemberView(member, MemberLocks.isResponsible(communities, member));
+        return MemberViews.of(actor, members, member, MemberLocks.isResponsible(communities, member));
     }
 }

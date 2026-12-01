@@ -4,11 +4,13 @@ import io.github.escumartin.neocatecumenal.identity.TransactionRetry;
 import io.github.escumartin.neocatecumenal.community.application.port.in.ChangeMemberContact;
 import io.github.escumartin.neocatecumenal.community.application.port.in.CreateMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.DeleteMember;
+import io.github.escumartin.neocatecumenal.community.application.port.in.DissolveMarriage;
 import io.github.escumartin.neocatecumenal.community.application.port.in.ExportMemberData;
 import io.github.escumartin.neocatecumenal.community.application.port.in.GetMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.LinkMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.ListMembers;
 import io.github.escumartin.neocatecumenal.community.application.port.in.MemberView;
+import io.github.escumartin.neocatecumenal.community.application.port.in.RegisterMarriage;
 import io.github.escumartin.neocatecumenal.community.application.port.in.RenameMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.TransferMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.UnlinkMember;
@@ -22,6 +24,7 @@ import io.github.escumartin.neocatecumenal.community.domain.MemberId;
 import io.github.escumartin.neocatecumenal.community.domain.UserId;
 import io.github.escumartin.neocatecumenal.generated.api.MembersApi;
 import io.github.escumartin.neocatecumenal.generated.model.Member;
+import io.github.escumartin.neocatecumenal.generated.model.MarriageInput;
 import io.github.escumartin.neocatecumenal.generated.model.MemberContactInput;
 import io.github.escumartin.neocatecumenal.generated.model.MemberDataExport;
 import io.github.escumartin.neocatecumenal.generated.model.MemberInput;
@@ -52,11 +55,14 @@ public class MembersController implements MembersApi {
     private final TransferMember transferMember;
     private final DeleteMember deleteMember;
     private final ExportMemberData exportMemberData;
+    private final RegisterMarriage registerMarriage;
+    private final DissolveMarriage dissolveMarriage;
 
     MembersController(ActorResolver actors, TransactionRetry retry, ListMembers listMembers,
             CreateMember createMember, GetMember getMember, RenameMember renameMember,
             ChangeMemberContact changeMemberContact, LinkMember linkMember, UnlinkMember unlinkMember,
-            TransferMember transferMember, DeleteMember deleteMember, ExportMemberData exportMemberData) {
+            TransferMember transferMember, DeleteMember deleteMember, ExportMemberData exportMemberData,
+            RegisterMarriage registerMarriage, DissolveMarriage dissolveMarriage) {
         this.actors = actors;
         this.retry = retry;
         this.listMembers = listMembers;
@@ -69,6 +75,8 @@ public class MembersController implements MembersApi {
         this.transferMember = transferMember;
         this.deleteMember = deleteMember;
         this.exportMemberData = exportMemberData;
+        this.registerMarriage = registerMarriage;
+        this.dissolveMarriage = dissolveMarriage;
     }
 
     @Override
@@ -177,5 +185,20 @@ public class MembersController implements MembersApi {
             throw new CommunityFieldInvalid("communityId", "REQUIRED");
         }
         return actor.communityId();
+    }
+
+    @Override
+    public ResponseEntity<Member> registerMarriage(UUID memberId, MarriageInput marriageInput) {
+        Actor actor = actors.currentActor();
+        MemberView married = retry.execute(() -> registerMarriage.register(actor, new MemberId(memberId),
+                new MemberId(marriageInput.getSpouseId())));
+        return ResponseEntity.ok(MembersMapper.toApi(married, actor));
+    }
+
+    @Override
+    public ResponseEntity<Void> dissolveMarriage(UUID memberId) {
+        Actor actor = actors.currentActor();
+        retry.run(() -> dissolveMarriage.dissolve(actor, new MemberId(memberId)));
+        return ResponseEntity.noContent().build();
     }
 }

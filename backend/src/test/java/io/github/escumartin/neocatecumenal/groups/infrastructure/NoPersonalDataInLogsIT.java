@@ -1,17 +1,22 @@
 package io.github.escumartin.neocatecumenal.groups.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.AppenderBase;
+import com.jayway.jsonpath.JsonPath;
 import io.github.escumartin.neocatecumenal.identity.application.port.out.SessionRepository;
 import io.github.escumartin.neocatecumenal.identity.application.port.out.SessionTokenIssuer;
 import io.github.escumartin.neocatecumenal.identity.application.port.out.UserRepository;
 import io.github.escumartin.neocatecumenal.identity.domain.UserRole;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -110,6 +115,11 @@ class NoPersonalDataInLogsIT {
                 .noneMatch(event.getLoggerName()::startsWith)));
     }
 
+    private String loggedByProjectLoggers() {
+        return render(appender.list.stream().filter(event -> event.getLoggerName()
+                .startsWith("io.github.escumartin.neocatecumenal")));
+    }
+
     private static String render(Stream<ILoggingEvent> events) {
         return events.map(event -> event.getFormattedMessage() + " " + event.getKeyValuePairs()
                 + " " + event.getMDCPropertyMap() + " " + event.getLoggerName()
@@ -144,6 +154,76 @@ class NoPersonalDataInLogsIT {
         assertThat(logged).doesNotContain(home.toString(), away.toString(), closed.toString());
         assertThat(logged).doesNotContainPattern("groupCount.{0,5}(7|99)");
         assertThat(List.of("groupCount\":7", "groupCount=7", "groupCount=99")).noneMatch(logged::contains);
+    }
+
+    @Test
+    void markingADrawLogsNeitherTheTokenNorNamesNorIds() throws Exception {
+        GroupsApiFixture fixture = new GroupsApiFixture(jdbc, users, sessions, tokens);
+        fixture.reset();
+        UUID home = fixture.community(1);
+        fixture.member(home, "Zenobia", "Quirógrafo");
+        fixture.member(home, "Hermenegilda", "Valdemoro");
+        String moderator = fixture.bearer(UserRole.MODERATOR, home);
+        appender.list.clear();
+
+        String body = mockMvc.perform(post("/api/random-groups").header(HttpHeaders.AUTHORIZATION, moderator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"groupCount\":2}")).andReturn().getResponse()
+                .getContentAsString();
+        String token = JsonPath.read(body, "$.drawToken");
+        mockMvc.perform(post("/api/random-groups/used").header(HttpHeaders.AUTHORIZATION, moderator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"drawToken\":\"" + token + "\"}"));
+        mockMvc.perform(post("/api/random-groups/used").header(HttpHeaders.AUTHORIZATION, moderator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"drawToken\":\"" + token + "\"}"));
+
+        String informative = render(appender.list.stream().filter(event -> event.getLevel().isGreaterOrEqual(
+                Level.INFO)));
+        assertThat(appender.list).isNotEmpty();
+        assertThat(informative).contains("Reparto marcado como usado");
+        assertThat(informative).doesNotContain("Zenobia", "Quirógrafo", "Hermenegilda", "Valdemoro");
+        assertThat(loggedByApplicationCode()).doesNotContain(token, "Zenobia", "Hermenegilda");
+        assertThat(informative).contains(home.toString());
+    }
+
+    @Test
+    void historyOperationsLogNoNamesNoMemberIdsNoSpousePairsAndNoRecords() throws Exception {
+        GroupsApiFixture fixture = new GroupsApiFixture(jdbc, users, sessions, tokens);
+        fixture.reset();
+        UUID home = fixture.community(1);
+        UUID zenobia = fixture.member(home, "Zenobia", "Quirógrafo");
+        UUID hermenegilda = fixture.member(home, "Hermenegilda", "Valdemoro");
+        UUID anselmo = fixture.member(home, "Anselmo", "Cañizares");
+        UUID eulalia = fixture.member(home, "Eulalia", "Bermúdez");
+        String administrator = fixture.bearer(UserRole.ADMINISTRATOR, home);
+        String moderator = fixture.bearer(UserRole.MODERATOR, home);
+        UUID extra = fixture.usedDraw(home, Instant.parse("2026-01-01T10:00:00Z"), 2,
+                Map.of(zenobia, 1, anselmo, 2, eulalia, 2));
+        appender.list.clear();
+
+        mockMvc.perform(put("/api/members/" + zenobia + "/spouse").header(HttpHeaders.AUTHORIZATION, moderator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"spouseId\":\"" + hermenegilda + "\"}"));
+        String body = mockMvc.perform(post("/api/random-groups").header(HttpHeaders.AUTHORIZATION, moderator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"groupCount\":2}")).andReturn().getResponse()
+                .getContentAsString();
+        String token = JsonPath.read(body, "$.drawToken");
+        String marked = mockMvc.perform(post("/api/random-groups/used").header(HttpHeaders.AUTHORIZATION, moderator)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"drawToken\":\"" + token + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        UUID markedId = UUID.fromString(JsonPath.read(marked, "$.id"));
+        mockMvc.perform(get("/api/random-groups/used").header(HttpHeaders.AUTHORIZATION, moderator));
+        mockMvc.perform(get("/api/members/" + zenobia + "/used-random-groups").header(HttpHeaders.AUTHORIZATION,
+                moderator));
+        mockMvc.perform(delete("/api/random-groups/used/" + markedId).header(HttpHeaders.AUTHORIZATION, moderator));
+        mockMvc.perform(delete("/api/members/" + zenobia).header(HttpHeaders.AUTHORIZATION, administrator));
+
+        String logged = loggedByProjectLoggers();
+        assertThat(appender.list).isNotEmpty();
+        assertThat(loggedByApplicationCode()).doesNotContain("Zenobia", "Quirógrafo", "Hermenegilda", "Valdemoro",
+                "Anselmo", "Cañizares", "Eulalia", "Bermúdez");
+        assertThat(logged).doesNotContain(zenobia.toString(), hermenegilda.toString(), anselmo.toString(),
+                eulalia.toString(), extra.toString(), token);
+        assertThat(logged).contains(home.toString(), markedId.toString());
+        assertThat(logged).contains("Reparto marcado como usado", "Reparto usado borrado",
+                "Hermano borrado quitado del historial de repartos");
     }
 
     private void send(String bearer, String body) throws Exception {

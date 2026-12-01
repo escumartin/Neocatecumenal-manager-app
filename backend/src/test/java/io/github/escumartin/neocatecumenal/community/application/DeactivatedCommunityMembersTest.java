@@ -56,9 +56,11 @@ class DeactivatedCommunityMembersTest {
     private final LinkMemberService link = new LinkMemberService(communities, members, users);
     private final UnlinkMemberService unlink = new UnlinkMemberService(communities, members, users);
     private final DeleteMemberService delete =
-            new DeleteMemberService(communities, members, users, new InMemoryErasures(), clock);
+            new DeleteMemberService(communities, members, users, new InMemoryErasures(), clock,
+                    new RecordingCommunityEvents());
     private final ExportMemberDataService export = new ExportMemberDataService(communities, members, users, clock);
-    private final TransferMemberService transfer = new TransferMemberService(communities, members, users);
+    private final TransferMemberService transfer = new TransferMemberService(communities, members, users,
+            new RecordingCommunityEvents());
     private final DeactivateCommunityService deactivate = new DeactivateCommunityService(communities, users, catalog);
     private final ReactivateCommunityService reactivate = new ReactivateCommunityService(communities, catalog);
     private final Community dormant = communities.add(Community.restore(new CommunityId(UUID.randomUUID()),

@@ -16,6 +16,11 @@ server:
 service:
   minimum-app-version: 1.0.0
   revision: ${SERVICE_REVISION:0000000}
+neocat:
+  groups:
+    search:
+      limit: PT1S
+      max-iterations: 5000000
 identity:
   privacy-notice-version: v1
   allowed-origins: []

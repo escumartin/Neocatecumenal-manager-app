@@ -41,6 +41,9 @@ class MemberJpaEntity {
     @Column(name = "user_id")
     UUID userId;
 
+    @Column(name = "spouse_id")
+    UUID spouseId;
+
     @Version
     Long version;
 

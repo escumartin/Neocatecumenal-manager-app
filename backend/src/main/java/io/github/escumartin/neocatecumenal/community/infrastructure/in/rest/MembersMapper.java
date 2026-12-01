@@ -13,6 +13,7 @@ import io.github.escumartin.neocatecumenal.community.domain.PersonName;
 import io.github.escumartin.neocatecumenal.community.domain.UserId;
 import io.github.escumartin.neocatecumenal.generated.model.ContactFieldInput;
 import io.github.escumartin.neocatecumenal.generated.model.Member;
+import io.github.escumartin.neocatecumenal.generated.model.MemberSummary;
 import java.time.ZoneOffset;
 import java.util.EnumMap;
 import java.util.Map;
@@ -52,8 +53,14 @@ final class MembersMapper {
                 .email(member.contact().get(ContactField.EMAIL));
         if (actor.role() != ActorRole.REGISTERED) {
             api.linkedUserId(member.linkedUserId().map(UserId::value).orElse(null));
+            api.spouse(view.spouse().map(MembersMapper::toSummary).orElse(null));
         }
         return api;
+    }
+
+    private static MemberSummary toSummary(io.github.escumartin.neocatecumenal.community.domain.Member spouse) {
+        return new MemberSummary(spouse.id().value(), spouse.name().givenName())
+                .surnames(spouse.name().surnames().orElse(null));
     }
 
     static io.github.escumartin.neocatecumenal.generated.model.MemberDataExport toApi(MemberDataExport export,

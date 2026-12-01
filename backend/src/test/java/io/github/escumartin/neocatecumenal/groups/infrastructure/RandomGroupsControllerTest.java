@@ -199,4 +199,159 @@ class RandomGroupsControllerTest {
                 .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"))
                 .andExpect(jsonPath("$.groups").doesNotExist());
     }
+
+    private UUID marriedPair(String firstName, String secondName) {
+        UUID first = fixture.member(home, firstName, "Pérez");
+        UUID second = fixture.member(home, secondName, "Gómez");
+        fixture.marry(first, second);
+        return first;
+    }
+
+    private static String membersOf(String body, int group) {
+        return JsonPath.<List<String>>read(body, "$.groups[" + group + "].members[*].givenName").toString();
+    }
+
+    @Test
+    void aMissingKeepCouplesTogetherKeepsTheMarriagesTogether() throws Exception {
+        marriedPair("Ana", "Luis");
+        marriedPair("Eva", "Pepe");
+        membersInHome(4);
+
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String body = draw("{\"groupCount\":2}").andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString();
+
+            for (int group = 0; group < 2; group++) {
+                String names = membersOf(body, group);
+                assertThat(names.contains("Ana")).isEqualTo(names.contains("Luis"));
+                assertThat(names.contains("Eva")).isEqualTo(names.contains("Pepe"));
+            }
+        }
+    }
+
+    @Test
+    void anExplicitKeepCouplesTogetherTrueBehavesTheSame() throws Exception {
+        marriedPair("Ana", "Luis");
+        membersInHome(2);
+
+        String body = draw("{\"groupCount\":2,\"keepCouplesTogether\":true}").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        for (int group = 0; group < 2; group++) {
+            String names = membersOf(body, group);
+            assertThat(names.contains("Ana")).isEqualTo(names.contains("Luis"));
+        }
+    }
+
+    @Test
+    void anExplicitKeepCouplesTogetherFalseSeparatesTheSpousesAndOmitsUnevenSizes() throws Exception {
+        marriedPair("Ana", "Luis");
+        marriedPair("Eva", "Pepe");
+        marriedPair("Mar", "Juan");
+
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String body = draw("{\"groupCount\":2,\"keepCouplesTogether\":false}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.unevenSizes").doesNotExist())
+                    .andExpect(jsonPath("$.groups[0].members", hasSize(3)))
+                    .andExpect(jsonPath("$.groups[1].members", hasSize(3)))
+                    .andExpect(jsonPath("$.groups[*].members[?(@.marriedWithNext == true)]").isEmpty())
+                    .andReturn().getResponse().getContentAsString();
+
+            for (int group = 0; group < 2; group++) {
+                String names = membersOf(body, group);
+                assertThat(names.contains("Ana")).isNotEqualTo(names.contains("Luis"));
+                assertThat(names.contains("Eva")).isNotEqualTo(names.contains("Pepe"));
+                assertThat(names.contains("Mar")).isNotEqualTo(names.contains("Juan"));
+            }
+        }
+    }
+
+    @Test
+    void aSingleMarriageInTwoGroupsPutsOneSpouseInEachGroupWhenSeparated() throws Exception {
+        marriedPair("Ana", "Luis");
+
+        draw("{\"groupCount\":2,\"keepCouplesTogether\":false}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.unevenSizes").doesNotExist())
+                .andExpect(jsonPath("$.groups[0].members", hasSize(1)))
+                .andExpect(jsonPath("$.groups[1].members", hasSize(1)));
+    }
+
+    @Test
+    void theFirstSpouseOfEachCoupleSharingAGroupCarriesMarriedWithNext() throws Exception {
+        marriedPair("Ana", "Luis");
+        fixture.member(home, "Zoe", null);
+        fixture.member(home, "Hugo", null);
+
+        String body = draw("{\"groupCount\":2}").andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+
+        int coupleGroup = membersOf(body, 0).contains("Ana") ? 0 : 1;
+        List<String> names = JsonPath.read(body, "$.groups[" + coupleGroup + "].members[*].givenName");
+        int ana = names.indexOf("Ana");
+        int luis = names.indexOf("Luis");
+        assertThat(Math.abs(ana - luis)).isEqualTo(1);
+        assertThat(JsonPath.<List<String>>read(body, "$.groups[*].members[?(@.marriedWithNext == true)].givenName"))
+                .containsExactly(names.get(Math.min(ana, luis)));
+    }
+
+    @Test
+    void unevenSizesAppearsOnlyWhenTheSizesDifferByTwo() throws Exception {
+        marriedPair("Ana", "Luis");
+
+        draw("{\"groupCount\":2}").andExpect(status().isOk()).andExpect(jsonPath("$.unevenSizes").value(true));
+
+        fixture.member(home, "Zoe", null);
+        fixture.member(home, "Hugo", null);
+
+        draw("{\"groupCount\":2}").andExpect(status().isOk()).andExpect(jsonPath("$.unevenSizes").doesNotExist());
+    }
+
+    @Test
+    void marriedMembersCarryNoOtherDataThanTheNamesAndTheMarriageFlag() throws Exception {
+        marriedPair("Ana", "Luis");
+
+        draw("{\"groupCount\":2}")
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(jsonPath("$.groups[*].members[*].id").isEmpty())
+                .andExpect(jsonPath("$.groups[*].members[*].spouse").isEmpty())
+                .andExpect(jsonPath("$.groups[*].members[*].spouseId").isEmpty())
+                .andExpect(jsonPath("$.groups[*].members[*].mobile").isEmpty())
+                .andExpect(jsonPath("$.groups[*].members[*].email").isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"yes\"", "{}", "[]"})
+    void aNonBooleanKeepCouplesTogetherIsAnInvalidBody(String value) throws Exception {
+        membersInHome(3);
+
+        draw("{\"groupCount\":2,\"keepCouplesTogether\":" + value + "}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors[0].field").value("body"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"))
+                .andExpect(jsonPath("$.groups").doesNotExist());
+    }
+
+    @Test
+    void theCapturedLogNeverCarriesMemberNames() throws Exception {
+        ch.qos.logback.classic.Logger root = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                .getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        root.addAppender(appender);
+        try {
+            marriedPair("Ana", "Luis");
+            membersInHome(3);
+
+            draw("{\"groupCount\":2}").andExpect(status().isOk());
+            draw("{\"groupCount\":2,\"keepCouplesTogether\":\"yes\"}").andExpect(status().isUnprocessableContent());
+
+            assertThat(appender.list).extracting(event -> event.getFormattedMessage() + event.getKeyValuePairs())
+                    .noneMatch(line -> line.contains("Ana") || line.contains("Luis") || line.contains("Pérez")
+                            || line.contains("Gómez"));
+        } finally {
+            root.detachAppender(appender);
+        }
+    }
 }

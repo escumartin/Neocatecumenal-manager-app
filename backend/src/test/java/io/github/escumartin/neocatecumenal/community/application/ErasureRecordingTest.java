@@ -48,7 +48,8 @@ class ErasureRecordingTest {
             new CommunityNumber(1), Optional.empty(), CommunityStatus.ACTIVE, Optional.empty()));
     private final UserId moderatorUser = new UserId(UUID.randomUUID());
     private final Actor moderator = new Actor(moderatorUser, ActorRole.MODERATOR, home.id());
-    private final DeleteMemberService delete = new DeleteMemberService(communities, members, users, erasures, clock);
+    private final DeleteMemberService delete = new DeleteMemberService(communities, members, users, erasures, clock,
+            new RecordingCommunityEvents());
     private final ChangeMemberContactService changeContact =
             new ChangeMemberContactService(communities, members, erasures, clock);
     private final ChangeOwnContactService changeOwnContact =

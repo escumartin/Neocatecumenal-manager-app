@@ -22,7 +22,7 @@ describe('useRandomGroups redraw', () => {
       await result.current.redraw();
     });
 
-    expect(draw).toHaveBeenNthCalledWith(2, 4, undefined);
+    expect(draw).toHaveBeenNthCalledWith(2, 4, undefined, true);
     expect(result.current.groups).toEqual(otherGroups);
   });
 
@@ -52,8 +52,8 @@ describe('useRandomGroups redraw', () => {
       await result.current.redraw();
     });
 
-    expect(api.draw).toHaveBeenNthCalledWith(2, 5, undefined);
-    expect(api.draw).toHaveBeenNthCalledWith(3, 5, undefined);
+    expect(api.draw).toHaveBeenNthCalledWith(2, 5, undefined, true);
+    expect(api.draw).toHaveBeenNthCalledWith(3, 5, undefined, true);
   });
 
   it('keeps only the answer to the last request when several are pending', async () => {
@@ -114,5 +114,19 @@ describe('useRandomGroups redraw', () => {
 
     expect(result.current.status).toBe('error');
     expect(result.current.groups).toEqual([]);
+  });
+
+  it('draws again with the same couples option as the shown result', async () => {
+    const api = fakeRandomGroupsApi();
+    const { result } = await renderHook(() => useRandomGroups(undefined, api));
+    await act(async () => {
+      await result.current.generate(4, false);
+    });
+
+    await act(async () => {
+      await result.current.redraw();
+    });
+
+    expect(api.draw).toHaveBeenNthCalledWith(2, 4, undefined, false);
   });
 });

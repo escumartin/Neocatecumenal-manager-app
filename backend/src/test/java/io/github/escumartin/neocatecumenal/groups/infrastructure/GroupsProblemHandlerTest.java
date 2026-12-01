@@ -75,7 +75,8 @@ class GroupsProblemHandlerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FORBIDDEN,403", "NOT_FOUND,404", "COMMUNITY_DEACTIVATED,409", "UNAUTHENTICATED,401"})
+    @CsvSource({"FORBIDDEN,403", "NOT_FOUND,404", "COMMUNITY_DEACTIVATED,409", "UNAUTHENTICATED,401",
+            "DRAW_EXPIRED,409"})
     void domainCodesMapToTheirStatusWithAProblemBody(String code, int status) throws Exception {
         mockMvc.perform(get("/test/domain/" + code))
                 .andExpect(status().is(status))
@@ -112,7 +113,8 @@ class GroupsProblemHandlerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FORBIDDEN", "NOT_FOUND", "COMMUNITY_DEACTIVATED", "UNAUTHENTICATED", "SOMETHING_ELSE"})
+    @CsvSource({"FORBIDDEN", "NOT_FOUND", "COMMUNITY_DEACTIVATED", "UNAUTHENTICATED", "DRAW_EXPIRED",
+            "SOMETHING_ELSE"})
     void everyFailedDrawIsCountedWithItsClosedResultCode(String code) throws Exception {
         mockMvc.perform(get("/test/domain/" + code));
 
@@ -141,6 +143,29 @@ class GroupsProblemHandlerTest {
                     .doesNotContain("field", "groupCount", "communityId");
             assertThat(event.getFormattedMessage()).doesNotContain("communityId", "groupCount");
         });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DRAW_EXPIRED,409", "NOT_FOUND,404", "COMMUNITY_DEACTIVATED,409", "FORBIDDEN,403"})
+    void theLogOfAnErrorCarriesOnlyTheCodeAndTheStatusAndNoOtherData(String code, int status) throws Exception {
+        mockMvc.perform(get("/test/domain/" + code)).andExpect(status().is(status));
+
+        assertThat(appender.list).hasSize(1).allSatisfy(event -> {
+            assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key).containsExactlyInAnyOrder("code",
+                    "status");
+            assertThat(event.getKeyValuePairs()).extracting(pair -> String.valueOf(pair.value))
+                    .containsExactlyInAnyOrder(code, String.valueOf(status));
+            assertThat(event.getArgumentArray()).isNull();
+        });
+    }
+
+    @Test
+    void aMissingUsedDrawAnswersTheSameBodyWhoeverAsksAndWhateverTheReason() throws Exception {
+        String first = mockMvc.perform(get("/test/domain/NOT_FOUND")).andReturn().getResponse().getContentAsString();
+        String second = mockMvc.perform(get("/test/domain/NOT_FOUND")).andReturn().getResponse()
+                .getContentAsString();
+
+        assertThat(first).isEqualTo(second).doesNotContain("detail");
     }
 
     @Test

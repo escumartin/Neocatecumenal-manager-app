@@ -9,6 +9,8 @@ public interface CommunityRosters {
 
     Optional<Roster> rosterOf(UUID communityId);
 
+    Optional<UUID> communityOfMember(UUID memberId);
+
     record Roster(boolean active, List<GroupMember> members) {
 
         public Roster {

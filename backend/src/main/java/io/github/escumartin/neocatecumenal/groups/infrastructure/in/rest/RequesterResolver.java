@@ -19,7 +19,7 @@ public class RequesterResolver {
 
     public Requester currentRequester() {
         CurrentUser user = identity.currentUser().orElseThrow(() -> new GroupsDomainException("UNAUTHENTICATED"));
-        return new Requester(requesterRole(user.role()), user.communityId());
+        return new Requester(user.userId(), requesterRole(user.role()), user.communityId());
     }
 
     private static RequesterRole requesterRole(Role role) {

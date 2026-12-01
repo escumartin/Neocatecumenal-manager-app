@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Neocatecumenal Manager API
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: /
 security:
@@ -342,7 +342,7 @@ paths:
     get:
       tags: [members]
       operationId: listMembers
-      summary: Directory of a community ordered by surnames, then given name; registered users and moderators see their own, administrators pass communityId. A deactivated community answers 409 COMMUNITY_DEACTIVATED except to administrators
+      summary: Directory of a community (members do not include spouse) ordered by surnames, then given name; registered users and moderators see their own, administrators pass communityId. A deactivated community answers 409 COMMUNITY_DEACTIVATED except to administrators
       parameters:
         - name: communityId
           in: query
@@ -1231,9 +1231,12 @@ paths:
       tags: [random-groups]
       operationId: drawRandomGroups
       summary: >-
-        Draw a new random split of every member of a community into groupCount groups. Registered users and moderators
-        draw from their own community and may omit communityId; administrators must send it. Every valid split has the
-        same probability. The result is not stored, cached or logged; each call is an independent draw
+        Draw a split of every member of a community into groupCount groups. Registered users and moderators draw from
+        their own community and may omit communityId; administrators must send it. With keepCouplesTogether (default
+        true) each couple stays in one group, couples per group differ by at most one and singles even out the sizes;
+        with false, members are dealt one by one and spouses go to different groups. Used draws of the community are
+        taken into account to avoid repeating companions; among equally good splits the choice is random. The result is
+        stored only if it is later marked as used
       requestBody:
         required: true
         content:
@@ -1243,9 +1246,12 @@ paths:
       responses:
         "200":
           description: >-
-            Exactly groupCount groups numbered from 1; sizes differ by at most one and the larger groups are chosen at
-            random. With fewer members than groups, the extra groups are empty. A community without members answers
-            groupCount empty groups. Members inside a group are ordered by surnames, then given name
+            Exactly groupCount groups numbered from 1. With keepCouplesTogether sizes differ by at most one, or by two
+            when there are not enough singles, and then unevenSizes is true; with fewer units than groups the extra
+            groups are empty. Without it sizes differ by at most one. Members inside a group are ordered by surnames,
+            then given name; the two spouses of a couple sharing a group are adjacent, at the position of the first one,
+            and the first carries marriedWithNext. drawToken is present only for the moderator of that community and for
+            administrators, and only when the draw has at least 2 members
           headers:
             Cache-Control:
               description: Always no-store
@@ -1265,6 +1271,197 @@ paths:
           $ref: "#/components/responses/RandomGroupsConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/random-groups/used:
+    get:
+      tags: [random-groups]
+      operationId: listUsedRandomGroups
+      summary: >-
+        Used draws of a community, newest first, with marking date, groups and current names (moderator of that
+        community or administrator; administrators must send communityId). Always answered with 200, also when the
+        community is deactivated (reading the history is allowed there, unlike marking and deleting, which get 409
+        COMMUNITY_DEACTIVATED). Registered users get 403
+      parameters:
+        - name: communityId
+          in: query
+          required: false
+          description: Required for administrators; for moderators it must be absent or match their own community, otherwise 403
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: At most 60 used draws
+          headers:
+            Cache-Control:
+              description: Always no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 60
+                items:
+                  $ref: "#/components/schemas/UsedRandomGroups"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/RandomGroupsCommunityNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      tags: [random-groups]
+      operationId: markRandomGroupsUsed
+      summary: >-
+        Store the draw identified by drawToken in the history of its community (moderator of that community or
+        administrator). Members deleted or moved since the draw are left out. Marking the same draw again stores nothing
+        new. History retention is applied on marking: a community keeps its 60 most recent used draws and a draw left
+        with fewer than 2 current members is deleted; draws are never purged by cycle. Rejected with 409
+        COMMUNITY_DEACTIVATED on a deactivated community and with 409 DRAW_EXPIRED when the token is no longer valid:
+        expired, issued to another user, or belonging to a draw that was deleted or purged since (it cannot be marked
+        again with the same token). An empty or blank drawToken is rejected with 422 on drawToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkRandomGroupsUsedRequest"
+      responses:
+        "201":
+          description: Stored
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsedRandomGroups"
+        "200":
+          description: Already stored; nothing changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsedRandomGroups"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/UsedRandomGroupsConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/random-groups/used/{usedDrawId}:
+    parameters:
+      - name: usedDrawId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [random-groups]
+      operationId: deleteUsedRandomGroups
+      summary: >-
+        Delete a used draw permanently; it stops counting at once (moderator of its community or administrator; the
+        client confirms first). A draw of another community answers 404 as if it did not exist. Rejected with 409
+        COMMUNITY_DEACTIVATED on a deactivated community
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/UsedRandomGroupsNotFound"
+        "409":
+          $ref: "#/components/responses/UsedRandomGroupsConflict"
+  /api/members/{memberId}/spouse:
+    parameters:
+      - $ref: "#/components/parameters/MemberId"
+    put:
+      tags: [members]
+      operationId: registerMarriage
+      summary: >-
+        Register that the member and spouseId form a couple (moderator of that community or administrator). Both must be
+        distinct members of the same community and neither may already be married. Only the link is stored. Rejected
+        with 409 COMMUNITY_DEACTIVATED on a deactivated community, for every role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarriageInput"
+      responses:
+        "200":
+          description: Couple registered; the member with its spouse
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/CommunityOrMemberNotFound"
+        "409":
+          $ref: "#/components/responses/CommunityStateConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags: [members]
+      operationId: dissolveMarriage
+      summary: >-
+        Undo the couple of the member; both become singles (moderator of that community or administrator; the client
+        confirms first). Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community, for every role
+      responses:
+        "204":
+          description: Couple undone
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/CommunityOrMemberNotFound"
+        "409":
+          $ref: "#/components/responses/CommunityStateConflict"
+  /api/members/{memberId}/used-random-groups:
+    parameters:
+      - $ref: "#/components/parameters/MemberId"
+    get:
+      tags: [random-groups]
+      operationId: exportMemberUsedRandomGroups
+      summary: >-
+        Used draws the member appears in, with marking date, group number and companions; part of the member data copy
+        (moderator of that community or administrator). On a deactivated community moderators get 409
+        COMMUNITY_DEACTIVATED; administrators are exempt
+      responses:
+        "200":
+          description: Newest first
+          headers:
+            Cache-Control:
+              description: Always no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 60
+                items:
+                  $ref: "#/components/schemas/MemberUsedRandomGroups"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/CommunityOrMemberNotFound"
+        "409":
+          $ref: "#/components/responses/CommunityStateConflict"
 components:
   securitySchemes:
     bearerAuth:
@@ -1382,7 +1579,8 @@ components:
         SELF_ACTION_FORBIDDEN or CONCURRENT_MODIFICATION. COMMUNITY_DEACTIVATED is returned to moderators and registered
         users for any operation on the existing members of a deactivated community; administrators are exempt
         and the own-member endpoints under /api/me/member never return it. Adding a member to, or transferring a
-        member into, a deactivated community is rejected for every role as 422 COMMUNITY_DEACTIVATED on communityId
+        member into, a deactivated community is rejected for every role as 422 COMMUNITY_DEACTIVATED on communityId. registerMarriage answers MEMBER_ALREADY_MARRIED and dissolveMarriage
+        MEMBER_NOT_MARRIED; both answer COMMUNITY_DEACTIVATED on a deactivated community to every role, administrators included
       content:
         application/problem+json:
           schema:
@@ -1397,6 +1595,18 @@ components:
             $ref: "#/components/schemas/Problem"
     RandomGroupsConflict:
       description: COMMUNITY_DEACTIVATED, for every role including administrators; nothing is drawn
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UsedRandomGroupsConflict:
+      description: COMMUNITY_DEACTIVATED for every role, or DRAW_EXPIRED when the token is invalid or older than 12 hours
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UsedRandomGroupsNotFound:
+      description: The used draw does not exist or belongs to a community the caller cannot manage
       content:
         application/problem+json:
           schema:
@@ -1630,6 +1840,9 @@ components:
             - MEMBER_NOT_LINKED
             - CONSENT_MANAGED_BY_MEMBER
             - USER_LINKED_TO_MEMBER
+            - MEMBER_ALREADY_MARRIED
+            - MEMBER_NOT_MARRIED
+            - DRAW_EXPIRED
     ValidationProblem:
       allOf:
         - $ref: "#/components/schemas/Problem"
@@ -1670,6 +1883,7 @@ components:
                       - MEMBER_NOT_IN_COMMUNITY
                       - USER_NOT_IN_COMMUNITY
                       - USER_NOT_FOUND
+                      - SPOUSE_IS_SAME_MEMBER
     LoginBlockedProblem:
       allOf:
         - $ref: "#/components/schemas/Problem"
@@ -2159,6 +2373,12 @@ components:
           type: string
           format: uuid
           description: Present only for moderators of the community and administrators
+        spouse:
+          $ref: "#/components/schemas/MemberSummary"
+          description: >-
+            The member's spouse; present only for moderators of the community and administrators, and absent for a
+            single. Readable under the same rules as the member itself (on a deactivated community, only
+            administrators). Returned by getMember and the data export; listMembers does not include it
     ConsentRecorder:
       type: object
       required: [role, deleted]
@@ -2256,6 +2476,10 @@ components:
           description: >-
             Required for administrators (422 REQUIRED when missing); for anyone else it must be absent or match their
             own community, otherwise 403
+        keepCouplesTogether:
+          type: boolean
+          default: true
+          description: Absent means true
     RandomGroups:
       type: object
       required: [groups]
@@ -2266,6 +2490,17 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/RandomGroup"
+        unevenSizes:
+          type: boolean
+          description: True when keeping couples together left two groups two members apart; absent means false
+        drawToken:
+          type: string
+          maxLength: 8192
+          description: >-
+            Opaque, valid for 12 hours; send it to markRandomGroupsUsed. Present only for the moderator of the community
+            and administrators, and only when the draw has at least 2 members: absent for a draw with fewer than 2
+            members (for example an empty or one-member community). Bound to the user who requested the draw. Never
+            store it
     RandomGroup:
       type: object
       required: [number, members]
@@ -2288,3 +2523,57 @@ components:
           type: string
         surnames:
           type: string
+        marriedWithNext:
+          type: boolean
+          description: True when the next member of the same group is this member's spouse; absent means false
+    MarkRandomGroupsUsedRequest:
+      type: object
+      required: [drawToken]
+      properties:
+        drawToken:
+          type: string
+          maxLength: 8192
+          description: >-
+            Token received with the draw, valid only for the user who requested it. Empty or blank is rejected with 422
+    UsedRandomGroups:
+      type: object
+      required: [id, markedAt, groups]
+      properties:
+        id:
+          type: string
+          format: uuid
+        markedAt:
+          type: string
+          format: date-time
+        groups:
+          type: array
+          minItems: 2
+          maxItems: 20
+          description: Every group of the draw, empty ones included; members are the current names of those still in the community
+          items:
+            $ref: "#/components/schemas/RandomGroup"
+    MemberUsedRandomGroups:
+      type: object
+      required: [markedAt, groupNumber, companions]
+      properties:
+        markedAt:
+          type: string
+          format: date-time
+        groupNumber:
+          type: integer
+          minimum: 1
+          maximum: 20
+        companions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RandomGroupMember"
+    MarriageInput:
+      type: object
+      required: [spouseId]
+      properties:
+        spouseId:
+          type: string
+          format: uuid
+          description: >-
+            The same member answers 422 SPOUSE_IS_SAME_MEMBER; a member that does not exist or belongs to another
+            community answers 422 MEMBER_NOT_IN_COMMUNITY

@@ -25,14 +25,15 @@ class RequesterResolverTest {
 
     @ParameterizedTest
     @EnumSource(Role.class)
-    void copiesOnlyTheRoleAndTheCommunity(Role role) {
+    void copiesOnlyTheUserTheRoleAndTheCommunity(Role role) {
+        UUID userId = UUID.randomUUID();
         UUID communityId = UUID.randomUUID();
         when(identity.currentUser()).thenReturn(Optional.of(
-                new CurrentUser(UUID.randomUUID(), 654321, "Test Person", role, communityId)));
+                new CurrentUser(userId, 654321, "Test Person", role, communityId)));
 
         Requester requester = resolver.currentRequester();
 
-        assertThat(requester).isEqualTo(new Requester(RequesterRole.valueOf(role.name()), communityId));
+        assertThat(requester).isEqualTo(new Requester(userId, RequesterRole.valueOf(role.name()), communityId));
     }
 
     @Test

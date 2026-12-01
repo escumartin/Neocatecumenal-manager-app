@@ -60,6 +60,10 @@ public final class Community {
     }
 
     public void checkAcceptsNewMembers() {
+        checkActive();
+    }
+
+    public void checkActive() {
         if (status == CommunityStatus.DEACTIVATED) {
             throw new CommunityDomainException("COMMUNITY_DEACTIVATED");
         }

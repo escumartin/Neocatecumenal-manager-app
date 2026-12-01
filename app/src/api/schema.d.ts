@@ -691,8 +691,84 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Draw a new random split of every member of a community into groupCount groups. Registered users and moderators draw from their own community and may omit communityId; administrators must send it. Every valid split has the same probability. The result is not stored, cached or logged; each call is an independent draw */
+        /** Draw a split of every member of a community into groupCount groups. Registered users and moderators draw from their own community and may omit communityId; administrators must send it. With keepCouplesTogether (default true) each couple stays in one group, couples per group differ by at most one and singles even out the sizes; with false, members are dealt one by one and spouses go to different groups. Used draws of the community are taken into account to avoid repeating companions; among equally good splits the choice is random. The result is stored only if it is later marked as used */
         post: operations["drawRandomGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/random-groups/used": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Used draws of a community, newest first, with marking date, groups and current names (moderator of that community or administrator; administrators must send communityId). Available also when the community is deactivated. Registered users get 403 */
+        get: operations["listUsedRandomGroups"];
+        put?: never;
+        /** Store the draw identified by drawToken in the history of its community (moderator of that community or administrator). Members deleted or moved since the draw are left out. Marking the same draw again stores nothing new. Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community and with 409 DRAW_EXPIRED when the token is no longer valid */
+        post: operations["markRandomGroupsUsed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/random-groups/used/{usedDrawId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usedDrawId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a used draw permanently; it stops counting at once (moderator of its community or administrator; the client confirms first). A draw of another community answers 404 as if it did not exist. Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community */
+        delete: operations["deleteUsedRandomGroups"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{memberId}/spouse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Register that the member and spouseId form a couple (moderator of that community or administrator). Both must be distinct members of the same community and neither may already be married. Only the link is stored. Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community, for every role */
+        put: operations["registerMarriage"];
+        post?: never;
+        /** Undo the couple of the member; both become singles (moderator of that community or administrator; the client confirms first). Rejected with 409 COMMUNITY_DEACTIVATED on a deactivated community, for every role */
+        delete: operations["dissolveMarriage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{memberId}/used-random-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        /** Used draws the member appears in, with marking date, group number and companions; part of the member data copy (moderator of that community or administrator). On a deactivated community moderators get 409 COMMUNITY_DEACTIVATED; administrators are exempt */
+        get: operations["exportMemberUsedRandomGroups"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -802,13 +878,13 @@ export interface components {
              * @description Stable error code the client maps to a localised message
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "INVALID_CREDENTIALS" | "LOGIN_TEMPORARILY_BLOCKED" | "PRIVACY_NOTICE_PENDING" | "PRIVACY_NOTICE_OUTDATED" | "PASSWORD_CHANGE_REQUIRED" | "LAST_ADMINISTRATOR" | "LAST_MODERATOR" | "SELF_ACTION_FORBIDDEN" | "CONCURRENT_MODIFICATION" | "BAD_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "INTERNAL_ERROR" | "ROOM_OCCUPIED" | "BOOKING_REQUEST_ALREADY_RESOLVED" | "BOOKING_REQUEST_NOT_ACTIVE" | "BOOKING_ALREADY_STARTED" | "ROOM_NAME_TAKEN" | "ROOM_INACTIVE" | "ROOM_HAS_ACTIVE_BOOKINGS" | "COMMUNITY_NOT_EMPTY" | "COMMUNITY_HAS_HISTORY" | "COMMUNITY_HAS_RESPONSIBLE" | "COMMUNITY_HAS_PRIVILEGED_USERS" | "COMMUNITY_DEACTIVATED" | "RESPONSIBLE_REQUIRED" | "MEMBER_ALREADY_LINKED" | "USER_ALREADY_LINKED" | "MEMBER_NOT_LINKED" | "CONSENT_MANAGED_BY_MEMBER" | "USER_LINKED_TO_MEMBER";
+            code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "INVALID_CREDENTIALS" | "LOGIN_TEMPORARILY_BLOCKED" | "PRIVACY_NOTICE_PENDING" | "PRIVACY_NOTICE_OUTDATED" | "PASSWORD_CHANGE_REQUIRED" | "LAST_ADMINISTRATOR" | "LAST_MODERATOR" | "SELF_ACTION_FORBIDDEN" | "CONCURRENT_MODIFICATION" | "BAD_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "INTERNAL_ERROR" | "ROOM_OCCUPIED" | "BOOKING_REQUEST_ALREADY_RESOLVED" | "BOOKING_REQUEST_NOT_ACTIVE" | "BOOKING_ALREADY_STARTED" | "ROOM_NAME_TAKEN" | "ROOM_INACTIVE" | "ROOM_HAS_ACTIVE_BOOKINGS" | "COMMUNITY_NOT_EMPTY" | "COMMUNITY_HAS_HISTORY" | "COMMUNITY_HAS_RESPONSIBLE" | "COMMUNITY_HAS_PRIVILEGED_USERS" | "COMMUNITY_DEACTIVATED" | "RESPONSIBLE_REQUIRED" | "MEMBER_ALREADY_LINKED" | "USER_ALREADY_LINKED" | "MEMBER_NOT_LINKED" | "CONSENT_MANAGED_BY_MEMBER" | "USER_LINKED_TO_MEMBER" | "MEMBER_ALREADY_MARRIED" | "MEMBER_NOT_MARRIED" | "DRAW_EXPIRED";
         };
         ValidationProblem: components["schemas"]["Problem"] & {
             errors: {
                 field: string;
                 /** @enum {string} */
-                code: "REQUIRED" | "TOO_LONG" | "INVALID_FORMAT" | "COMMUNITY_REQUIRED" | "COMMUNITY_NOT_FOUND" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_TOO_COMMON" | "PASSWORD_CONTAINS_ACCESS_ID" | "CURRENT_PASSWORD_INCORRECT" | "END_NOT_AFTER_START" | "START_NOT_IN_FUTURE" | "RECURRENCE_UNTIL_BEFORE_DATE" | "RECURRENCE_TOO_LONG" | "COMMUNITY_NUMBER_TAKEN" | "COMMUNITY_DEACTIVATED" | "PHONE_INVALID" | "EMAIL_INVALID" | "CONSENT_REQUIRED" | "NOTICE_NOT_GIVEN" | "MEMBER_NOT_IN_COMMUNITY" | "USER_NOT_IN_COMMUNITY" | "USER_NOT_FOUND";
+                code: "REQUIRED" | "TOO_LONG" | "INVALID_FORMAT" | "COMMUNITY_REQUIRED" | "COMMUNITY_NOT_FOUND" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_TOO_COMMON" | "PASSWORD_CONTAINS_ACCESS_ID" | "CURRENT_PASSWORD_INCORRECT" | "END_NOT_AFTER_START" | "START_NOT_IN_FUTURE" | "RECURRENCE_UNTIL_BEFORE_DATE" | "RECURRENCE_TOO_LONG" | "COMMUNITY_NUMBER_TAKEN" | "COMMUNITY_DEACTIVATED" | "PHONE_INVALID" | "EMAIL_INVALID" | "CONSENT_REQUIRED" | "NOTICE_NOT_GIVEN" | "MEMBER_NOT_IN_COMMUNITY" | "USER_NOT_IN_COMMUNITY" | "USER_NOT_FOUND" | "SPOUSE_IS_SAME_MEMBER";
             }[];
         };
         LoginBlockedProblem: components["schemas"]["Problem"] & {
@@ -1071,6 +1147,8 @@ export interface components {
              * @description Present only for moderators of the community and administrators
              */
             linkedUserId?: string;
+            /** @description The member's spouse; present only for moderators of the community and administrators, and absent for a single. Readable under the same rules as the member itself (on a deactivated community, only administrators). Never shown in the directory */
+            spouse?: components["schemas"]["MemberSummary"];
         };
         /** @description Who recorded the decision. MEMBER is the member themself and carries no name; for MODERATOR or ADMINISTRATOR, name is that user's display name and nothing else; once that user is deleted, deleted is true, name is absent and the client shows «usuario eliminado» */
         ConsentRecorder: {
@@ -1123,9 +1201,18 @@ export interface components {
              * @description Required for administrators (422 REQUIRED when missing); for anyone else it must be absent or match their own community, otherwise 403
              */
             communityId?: string;
+            /**
+             * @description Absent means true
+             * @default true
+             */
+            keepCouplesTogether: boolean;
         };
         RandomGroups: {
             groups: components["schemas"]["RandomGroup"][];
+            /** @description True when keeping couples together left two groups two members apart; absent means false */
+            unevenSizes?: boolean;
+            /** @description Opaque, valid for 12 hours; send it to markRandomGroupsUsed. Present only for the moderator of the community and administrators. Never store it */
+            drawToken?: string;
         };
         RandomGroup: {
             number: number;
@@ -1136,6 +1223,32 @@ export interface components {
         RandomGroupMember: {
             givenName: string;
             surnames?: string;
+            /** @description True when the next member of the same group is this member's spouse; absent means false */
+            marriedWithNext?: boolean;
+        };
+        MarkRandomGroupsUsedRequest: {
+            drawToken: string;
+        };
+        UsedRandomGroups: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            markedAt: string;
+            /** @description Every group of the draw, empty ones included; members are the current names of those still in the community */
+            groups: components["schemas"]["RandomGroup"][];
+        };
+        MemberUsedRandomGroups: {
+            /** Format: date-time */
+            markedAt: string;
+            groupNumber: number;
+            companions: components["schemas"]["RandomGroupMember"][];
+        };
+        MarriageInput: {
+            /**
+             * Format: uuid
+             * @description The same member answers 422 SPOUSE_IS_SAME_MEMBER; a member that does not exist or belongs to another community answers 422 MEMBER_NOT_IN_COMMUNITY
+             */
+            spouseId: string;
         };
     };
     responses: {
@@ -1221,7 +1334,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The change would break an invariant or the data changed concurrently; codes COMMUNITY_NOT_EMPTY, COMMUNITY_HAS_RESPONSIBLE, COMMUNITY_HAS_HISTORY, COMMUNITY_HAS_PRIVILEGED_USERS, COMMUNITY_DEACTIVATED, RESPONSIBLE_REQUIRED, MEMBER_ALREADY_LINKED, USER_ALREADY_LINKED, MEMBER_NOT_LINKED, LAST_MODERATOR, LAST_ADMINISTRATOR, SELF_ACTION_FORBIDDEN or CONCURRENT_MODIFICATION. COMMUNITY_DEACTIVATED is returned to moderators and registered users for any operation on the existing members of a deactivated community; administrators are exempt and the own-member endpoints under /api/me/member never return it. Adding a member to, or transferring a member into, a deactivated community is rejected for every role as 422 COMMUNITY_DEACTIVATED on communityId */
+        /** @description The change would break an invariant or the data changed concurrently; codes COMMUNITY_NOT_EMPTY, COMMUNITY_HAS_RESPONSIBLE, COMMUNITY_HAS_HISTORY, COMMUNITY_HAS_PRIVILEGED_USERS, COMMUNITY_DEACTIVATED, RESPONSIBLE_REQUIRED, MEMBER_ALREADY_LINKED, USER_ALREADY_LINKED, MEMBER_NOT_LINKED, LAST_MODERATOR, LAST_ADMINISTRATOR, SELF_ACTION_FORBIDDEN or CONCURRENT_MODIFICATION. COMMUNITY_DEACTIVATED is returned to moderators and registered users for any operation on the existing members of a deactivated community; administrators are exempt and the own-member endpoints under /api/me/member never return it. Adding a member to, or transferring a member into, a deactivated community is rejected for every role as 422 COMMUNITY_DEACTIVATED on communityId. registerMarriage answers MEMBER_ALREADY_MARRIED and dissolveMarriage MEMBER_NOT_MARRIED; both answer COMMUNITY_DEACTIVATED on a deactivated community to every role, administrators included */
         CommunityStateConflict: {
             headers: {
                 [name: string]: unknown;
@@ -1241,6 +1354,24 @@ export interface components {
         };
         /** @description COMMUNITY_DEACTIVATED, for every role including administrators; nothing is drawn */
         RandomGroupsConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description COMMUNITY_DEACTIVATED for every role, or DRAW_EXPIRED when the token is invalid or older than 12 hours */
+        UsedRandomGroupsConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The used draw does not exist or belongs to a community the caller cannot manage */
+        UsedRandomGroupsNotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2605,7 +2736,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Exactly groupCount groups numbered from 1; sizes differ by at most one and the larger groups are chosen at random. With fewer members than groups, the extra groups are empty. A community without members answers groupCount empty groups. Members inside a group are ordered by surnames, then given name */
+            /** @description Exactly groupCount groups numbered from 1. With keepCouplesTogether sizes differ by at most one, or by two when there are not enough singles, and then unevenSizes is true; with fewer units than groups the extra groups are empty. Without it sizes differ by at most one. Members inside a group are ordered by surnames, then given name; the two spouses of a couple sharing a group are adjacent, at the position of the first one, and the first carries marriedWithNext. drawToken is present only for the moderator of that community and for administrators */
             200: {
                 headers: {
                     /** @description Always no-store */
@@ -2621,6 +2752,180 @@ export interface operations {
             404: components["responses"]["RandomGroupsCommunityNotFound"];
             409: components["responses"]["RandomGroupsConflict"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listUsedRandomGroups: {
+        parameters: {
+            query?: {
+                /** @description Required for administrators; for moderators it must be absent or match their own community, otherwise 403 */
+                communityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 60 used draws */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsedRandomGroups"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RandomGroupsCommunityNotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    markRandomGroupsUsed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkRandomGroupsUsedRequest"];
+            };
+        };
+        responses: {
+            /** @description Already stored; nothing changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsedRandomGroups"];
+                };
+            };
+            /** @description Stored */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsedRandomGroups"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["UsedRandomGroupsConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteUsedRandomGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usedDrawId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["UsedRandomGroupsNotFound"];
+            409: components["responses"]["UsedRandomGroupsConflict"];
+        };
+    };
+    registerMarriage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarriageInput"];
+            };
+        };
+        responses: {
+            /** @description Couple registered; the member with its spouse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CommunityOrMemberNotFound"];
+            409: components["responses"]["CommunityStateConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    dissolveMarriage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Couple undone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CommunityOrMemberNotFound"];
+            409: components["responses"]["CommunityStateConflict"];
+        };
+    };
+    exportMemberUsedRandomGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUsedRandomGroups"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CommunityOrMemberNotFound"];
+            409: components["responses"]["CommunityStateConflict"];
         };
     };
 }

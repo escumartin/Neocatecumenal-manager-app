@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -59,7 +60,7 @@ public class MemberRepositoryAdapter implements MemberRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<Member> findById(MemberId id) {
-        return repository.findById(id.value()).map(MemberRepositoryAdapter::toDomain);
+        return repository.findById(id.value()).map(this::toDomain);
     }
 
     @Override
@@ -83,8 +84,10 @@ public class MemberRepositoryAdapter implements MemberRepository {
     @Override
     @Transactional(readOnly = true)
     public List<Member> findByCommunity(CommunityId communityId) {
-        return repository.findAllByCommunityId(communityId.value()).stream()
-                .map(MemberRepositoryAdapter::toDomain).toList();
+        List<MemberJpaEntity> entities = repository.findAllByCommunityId(communityId.value());
+        Map<UUID, MemberJpaEntity> byId = entities.stream()
+                .collect(Collectors.toMap(entity -> entity.id, entity -> entity));
+        return entities.stream().map(entity -> toDomain(entity, validatedSpouse(entity, byId::get))).toList();
     }
 
     @Override
@@ -96,7 +99,13 @@ public class MemberRepositoryAdapter implements MemberRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<Member> findByLinkedUser(UserId userId) {
-        return repository.findByUserId(userId.value()).map(MemberRepositoryAdapter::toDomain);
+        return repository.findByUserId(userId.value()).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public void clearSpouseReferencesTo(MemberId id) {
+        repository.clearSpouseReferences(id.value());
     }
 
     private static MemberJpaEntity created(Member member) {
@@ -113,6 +122,7 @@ public class MemberRepositoryAdapter implements MemberRepository {
         entity.landline = member.contact().get(ContactField.LANDLINE);
         entity.email = member.contact().get(ContactField.EMAIL);
         entity.userId = member.linkedUserId().map(UserId::value).orElse(null);
+        entity.spouseId = member.spouse().map(MemberId::value).orElse(null);
         Set<UUID> stored = entity.consents.stream().map(consent -> consent.id).collect(Collectors.toSet());
         member.consents().stream().filter(consent -> !stored.contains(consent.id()))
                 .forEach(consent -> entity.consents.add(toEntity(consent)));
@@ -131,7 +141,22 @@ public class MemberRepositoryAdapter implements MemberRepository {
         return entity;
     }
 
-    private static Member toDomain(MemberJpaEntity entity) {
+    private Member toDomain(MemberJpaEntity entity) {
+        return toDomain(entity, validatedSpouse(entity, id -> repository.findById(id).orElse(null)));
+    }
+
+    private static Optional<MemberId> validatedSpouse(MemberJpaEntity entity,
+            Function<UUID, MemberJpaEntity> lookup) {
+        if (entity.spouseId == null) {
+            return Optional.empty();
+        }
+        MemberJpaEntity spouse = lookup.apply(entity.spouseId);
+        boolean reciprocal = spouse != null && entity.id.equals(spouse.spouseId)
+                && entity.communityId.equals(spouse.communityId);
+        return reciprocal ? Optional.of(new MemberId(spouse.id)) : Optional.empty();
+    }
+
+    private static Member toDomain(MemberJpaEntity entity, Optional<MemberId> spouse) {
         Map<ContactField, String> contact = new EnumMap<>(ContactField.class);
         putIfPresent(contact, ContactField.MOBILE, entity.mobile);
         putIfPresent(contact, ContactField.LANDLINE, entity.landline);
@@ -139,7 +164,7 @@ public class MemberRepositoryAdapter implements MemberRepository {
         List<ConsentRecord> consents = entity.consents.stream().map(MemberRepositoryAdapter::toDomain).toList();
         return Member.restore(new MemberId(entity.id), new CommunityId(entity.communityId),
                 PersonName.of(entity.givenName, entity.surnames), contact, consents,
-                Optional.ofNullable(entity.userId).map(UserId::new));
+                Optional.ofNullable(entity.userId).map(UserId::new), spouse);
     }
 
     private static void putIfPresent(Map<ContactField, String> contact, ContactField field, String value) {
