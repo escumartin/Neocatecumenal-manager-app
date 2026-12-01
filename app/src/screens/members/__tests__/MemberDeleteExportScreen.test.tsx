@@ -3,6 +3,7 @@ import { Alert, Platform, Share } from 'react-native';
 import { MemberDataExportScreen } from '../data-export';
 import { MemberForm } from '../form';
 import { ana, exportOf, fakeMembersApi, linked } from '../support/test-support';
+import { fakeRandomGroupsApi, memberUsedDraws } from '@/screens/groups/support/test-support';
 import { fakeCommunitiesApi, renderAs } from '@/screens/communities/support/test-support';
 import { fontSizeOf, minHeightOf } from '@/screens/bookings/support/layout-checks';
 import { membersText } from '@/i18n/es/members';
@@ -174,7 +175,7 @@ describe('member deletion', () => {
 describe('member data copy screen', () => {
   it('shows the data readable with the author of every consent', async () => {
     const api = fakeMembersApi();
-    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={api} />);
+    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={api} groupsApi={fakeRandomGroupsApi()} />);
 
     expect(await screen.findByText(/Copia de los datos de Ana Pérez/)).toBeOnTheScreen();
     expect(screen.getByText(/anotado por Marcos \(moderador\)/)).toBeOnTheScreen();
@@ -185,16 +186,16 @@ describe('member data copy screen', () => {
 
   it('shares the copy as text', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi()} />);
+    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi()} groupsApi={fakeRandomGroupsApi()} />);
 
     await fireEvent.press(await screen.findByRole('button', { name: membersText.dataExport.share }));
 
-    expect(share).toHaveBeenCalledWith({ message: dataExportText(exportOf(ana)), title: membersText.dataExport.title });
+    expect(share).toHaveBeenCalledWith({ message: dataExportText({ ...exportOf(ana), usedDraws: memberUsedDraws }), title: membersText.dataExport.title });
   });
 
   it('explains when the copy cannot be shared', async () => {
     jest.spyOn(Share, 'share').mockRejectedValue(new Error('unsupported'));
-    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi()} />);
+    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi()} groupsApi={fakeRandomGroupsApi()} />);
 
     await fireEvent.press(await screen.findByRole('button', { name: membersText.dataExport.share }));
 
@@ -203,7 +204,7 @@ describe('member data copy screen', () => {
 
   it('shows the loading state while the copy arrives', async () => {
     const api = fakeMembersApi({ exportData: jest.fn().mockReturnValue(new Promise(() => undefined)) });
-    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={api} />);
+    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={api} groupsApi={fakeRandomGroupsApi()} />);
 
     expect(await screen.findByText(membersText.dataExport.loading)).toBeOnTheScreen();
   });
@@ -213,7 +214,7 @@ describe('member data copy screen', () => {
       .fn()
       .mockResolvedValueOnce({ ok: false, status: 500 })
       .mockResolvedValueOnce({ ok: true, data: exportOf(ana) });
-    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi({ exportData })} />);
+    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi({ exportData })} groupsApi={fakeRandomGroupsApi()} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(`⚠ ${membersText.dataExport.loadError}`);
     await fireEvent.press(screen.getByRole('button', { name: membersText.retry }));
@@ -222,7 +223,7 @@ describe('member data copy screen', () => {
   });
 
   it('keeps the share control labelled and at least 48 px tall and texts at least 18 px', async () => {
-    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi()} />);
+    await renderAs('MODERATOR', <MemberDataExportScreen memberId={ana.id} api={fakeMembersApi()} groupsApi={fakeRandomGroupsApi()} />);
     await screen.findByText(/Copia de los datos de Ana Pérez/);
 
     for (const control of screen.getAllByRole('button')) {

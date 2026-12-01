@@ -8,6 +8,8 @@ import io.github.escumartin.neocatecumenal.community.application.port.in.CreateM
 import io.github.escumartin.neocatecumenal.community.application.port.in.DeactivateCommunity;
 import io.github.escumartin.neocatecumenal.community.application.port.in.DeleteCommunity;
 import io.github.escumartin.neocatecumenal.community.application.port.in.DesignateResponsible;
+import io.github.escumartin.neocatecumenal.community.application.port.in.DissolveMarriage;
+import io.github.escumartin.neocatecumenal.community.application.port.in.RegisterMarriage;
 import io.github.escumartin.neocatecumenal.community.application.port.in.GetCommunity;
 import io.github.escumartin.neocatecumenal.community.application.port.in.DeleteMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.ExportMemberData;
@@ -24,6 +26,7 @@ import io.github.escumartin.neocatecumenal.community.application.port.in.RenameM
 import io.github.escumartin.neocatecumenal.community.application.port.in.TransferMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.UnlinkMember;
 import io.github.escumartin.neocatecumenal.community.application.port.in.UpdateCommunity;
+import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityEvents;
 import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityHistory;
 import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityRepository;
 import io.github.escumartin.neocatecumenal.community.application.port.out.ErasureRecords;
@@ -38,6 +41,8 @@ import io.github.escumartin.neocatecumenal.community.application.service.CreateM
 import io.github.escumartin.neocatecumenal.community.application.service.DeactivateCommunityService;
 import io.github.escumartin.neocatecumenal.community.application.service.DeleteCommunityService;
 import io.github.escumartin.neocatecumenal.community.application.service.DesignateResponsibleService;
+import io.github.escumartin.neocatecumenal.community.application.service.DissolveMarriageService;
+import io.github.escumartin.neocatecumenal.community.application.service.RegisterMarriageService;
 import io.github.escumartin.neocatecumenal.community.application.service.GetCommunityService;
 import io.github.escumartin.neocatecumenal.community.application.service.DeleteMemberService;
 import io.github.escumartin.neocatecumenal.community.application.service.ExportMemberDataService;
@@ -157,8 +162,19 @@ class CommunityConfig {
     }
 
     @Bean
-    TransferMember transferMember(CommunityRepository communities, MemberRepository members, UserDirectory users) {
-        return new TransferMemberService(communities, members, users);
+    TransferMember transferMember(CommunityRepository communities, MemberRepository members, UserDirectory users,
+            CommunityEvents events) {
+        return new TransferMemberService(communities, members, users, events);
+    }
+
+    @Bean
+    RegisterMarriage registerMarriage(CommunityRepository communities, MemberRepository members) {
+        return new RegisterMarriageService(communities, members);
+    }
+
+    @Bean
+    DissolveMarriage dissolveMarriage(CommunityRepository communities, MemberRepository members) {
+        return new DissolveMarriageService(communities, members);
     }
 
     @Bean
@@ -168,8 +184,8 @@ class CommunityConfig {
 
     @Bean
     DeleteMember deleteMember(CommunityRepository communities, MemberRepository members, UserDirectory users,
-            ErasureRecords erasures, Clock clock) {
-        return new DeleteMemberService(communities, members, users, erasures, clock);
+            ErasureRecords erasures, Clock clock, CommunityEvents events) {
+        return new DeleteMemberService(communities, members, users, erasures, clock, events);
     }
 
     @Bean

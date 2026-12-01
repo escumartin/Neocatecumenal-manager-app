@@ -32,6 +32,6 @@ public class RenameMemberService implements RenameMember {
         members.save(member);
         log.atInfo().addKeyValue("actorId", actor.id().value()).addKeyValue("memberId", id.value())
                 .log("Hermano renombrado");
-        return new MemberView(member, MemberLocks.isResponsible(communities, member));
+        return MemberViews.of(actor, members, member, MemberLocks.isResponsible(communities, member));
     }
 }

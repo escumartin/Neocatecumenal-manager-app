@@ -43,6 +43,7 @@ export default function GestionLayout() {
       <Stack.Screen name="hermanos/[memberId]" options={formSheetOptions(navigationText.editMember)} />
       <Stack.Screen name="hermanos/contacto" options={formSheetOptions(navigationText.memberContact)} />
       <Stack.Screen name="hermanos/vincular" options={formSheetOptions(navigationText.memberLink)} />
+      <Stack.Screen name="hermanos/conyuge" options={formSheetOptions(navigationText.memberMarriage)} />
       <Stack.Screen name="hermanos/trasladar" options={formSheetOptions(navigationText.memberTransfer)} />
       <Stack.Screen name="hermanos/copia" options={formSheetOptions(navigationText.memberDataExport)} />
       <Stack.Screen name="usuarios/nuevo" options={formSheetOptions(navigationText.newUser)} />

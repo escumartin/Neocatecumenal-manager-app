@@ -15,6 +15,7 @@ import io.github.escumartin.neocatecumenal.identity.domain.User;
 import io.github.escumartin.neocatecumenal.identity.domain.UserId;
 import io.github.escumartin.neocatecumenal.identity.domain.UserRole;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -38,7 +39,8 @@ final class GroupsApiFixture {
 
     void reset() {
         jdbc.execute("truncate booking_status_change, booking, booking_request, room, event, "
-                + "community_contact_consent, community_member, community, identity_login_pair_throttle, "
+                + "community_contact_consent, community_member, community, groups_used_draw_member, groups_used_draw, "
+                + "identity_login_pair_throttle, "
                 + "identity_login_ip_throttle, identity_session, identity_user, identity_community cascade");
     }
 
@@ -64,6 +66,21 @@ final class GroupsApiFixture {
                 + "values (?, ?, ?, ?, '600000001', 'contact@example.test', 0)", id, communityId, givenName,
                 surnames);
         return id;
+    }
+
+    UUID usedDraw(UUID communityId, Instant markedAt, int groupCount, Map<UUID, Integer> groupOf) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into groups_used_draw (id, community_id, group_count, marked_at) values (?, ?, ?, ?)", id,
+                communityId, groupCount, java.sql.Timestamp.from(markedAt));
+        groupOf.forEach((member, group) -> jdbc.update(
+                "insert into groups_used_draw_member (used_draw_id, member_id, group_number) values (?, ?, ?)", id,
+                member, group));
+        return id;
+    }
+
+    void marry(UUID first, UUID second) {
+        jdbc.update("update community_member set spouse_id = ? where id = ?", second, first);
+        jdbc.update("update community_member set spouse_id = ? where id = ?", first, second);
     }
 
     String bearer(UserRole role, UUID communityId) {

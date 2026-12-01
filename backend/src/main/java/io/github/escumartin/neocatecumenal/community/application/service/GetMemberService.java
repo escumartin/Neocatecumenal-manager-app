@@ -31,6 +31,6 @@ public class GetMemberService implements GetMember {
         }
         Community community = communities.findById(member.communityId()).orElseThrow(MemberNotFound::new);
         MemberAccessPolicy.requireDirectoryAvailable(actor, community.status());
-        return new MemberView(member, community.isResponsible(member.id()));
+        return MemberViews.of(actor, members, member, community.isResponsible(member.id()));
     }
 }

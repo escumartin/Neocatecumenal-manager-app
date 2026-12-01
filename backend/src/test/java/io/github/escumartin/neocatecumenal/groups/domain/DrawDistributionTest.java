@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.within;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.random.RandomGenerator;
 import java.util.random.RandomGeneratorFactory;
 import java.util.stream.IntStream;
@@ -22,7 +21,7 @@ class DrawDistributionTest {
 
     private static List<GroupMember> roster(int size) {
         return IntStream.range(0, size)
-                .mapToObj(index -> new GroupMember("Given" + index, Optional.empty()))
+                .mapToObj(index -> GroupMembers.member("Given" + index))
                 .toList();
     }
 
@@ -86,6 +85,42 @@ class DrawDistributionTest {
         double expected = draws / 4.0;
         for (int count : largest) {
             assertThat((double) count).isCloseTo(expected, within(expected * TOLERANCE));
+        }
+    }
+
+    @Test
+    void withoutCouplesTheCoupleKeepingDealReproducesTheOriginalAlgorithm() {
+        List<GroupMember> roster = roster(17);
+        for (long seed = 1; seed <= 50; seed++) {
+            Draw original = Draw.of(roster, new GroupCount(5), RandomGeneratorFactory.of("L64X128MixRandom").create(seed));
+
+            Draw dealt = UnitDeal.deal(roster, new GroupCount(5), SplitMode.KEEP_COUPLES,
+                    RandomGeneratorFactory.of("L64X128MixRandom").create(seed));
+
+            assertThat(dealt.groups()).isEqualTo(original.groups());
+            assertThat(dealt.unevenSizes()).isFalse();
+        }
+    }
+
+    @Test
+    void withoutCouplesTheCoupleKeepingDealKeepsEveryMemberUniformAcrossGroups() {
+        RandomGenerator random = seeded();
+        List<GroupMember> roster = roster(12);
+        int draws = 100_000;
+        int[][] hits = new int[12][4];
+        for (int draw = 0; draw < draws; draw++) {
+            for (Group group : UnitDeal.deal(roster, new GroupCount(4), SplitMode.KEEP_COUPLES, random).groups()) {
+                for (GroupMember member : group.members()) {
+                    hits[roster.indexOf(member)][group.number() - 1]++;
+                }
+            }
+        }
+
+        double expected = draws / 4.0;
+        for (int member = 0; member < 12; member++) {
+            for (int group = 0; group < 4; group++) {
+                assertThat((double) hits[member][group]).isCloseTo(expected, within(expected * TOLERANCE));
+            }
         }
     }
 }

@@ -1,10 +1,14 @@
 package io.github.escumartin.neocatecumenal;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ArchitectureTest {
@@ -38,18 +42,55 @@ class ArchitectureTest {
     }
 
     @Test
-    void groupsHasNoPersistence() {
+    void groupsPersistsOnlyThroughItsPersistenceAdapter() {
         noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.groups..")
+                .and().resideOutsideOfPackage("io.github.escumartin.neocatecumenal.groups.infrastructure.out.persistence..")
                 .should().dependOnClassesThat().resideInAnyPackage("jakarta.persistence..", "org.springframework.data..")
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }
 
     @Test
-    void groupsDomainDoesNotDependOnSpringOrJackson() {
+    void groupsDomainDoesNotDependOnFrameworksOrCryptography() {
         noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.groups.domain..")
-                .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "com.fasterxml..",
-                        "tools.jackson..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.persistence..",
+                        "com.fasterxml..", "tools.jackson..", "javax.crypto..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void groupsApplicationDoesNotDependOnFrameworksOtherThanTransactionDemarcation() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.groups.application..")
+                .should().dependOnClassesThat(JavaClass.Predicates.resideInAnyPackage("org.springframework..")
+                        .and(DescribedPredicate.not(JavaClass.Predicates.resideInAPackage(
+                                "org.springframework.transaction.."))))
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void groupsApplicationDoesNotDependOnPersistenceJacksonOrCryptography() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.groups.application..")
+                .should().dependOnClassesThat().resideInAnyPackage("jakarta.persistence..", "com.fasterxml..",
+                        "tools.jackson..", "javax.crypto..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void communityDoesNotImportGroups() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.community..")
+                .should().dependOnClassesThat().resideInAPackage("io.github.escumartin.neocatecumenal.groups..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void communityEventsCarryOnlyIds() {
+        fields().that().areDeclaredInClassesThat().haveSimpleName("MemberDeleted")
+                .or().areDeclaredInClassesThat().haveSimpleName("MemberTransferred")
+                .should().haveRawType(UUID.class)
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }

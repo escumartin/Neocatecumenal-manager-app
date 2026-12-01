@@ -33,7 +33,7 @@ describe('groups screen redraw', () => {
 
     expect(await screen.findByText('Eva')).toBeOnTheScreen();
     expect(screen.queryByText('Ana')).not.toBeOnTheScreen();
-    expect(draw).toHaveBeenNthCalledWith(2, 2, undefined);
+    expect(draw).toHaveBeenNthCalledWith(2, 2, undefined, true);
   });
 
   it('redraws with the number of the shown result even if the counter moved afterwards', async () => {
@@ -45,7 +45,7 @@ describe('groups screen redraw', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: groupsText.redraw }));
 
-    expect(api.draw).toHaveBeenLastCalledWith(2, undefined);
+    expect(api.draw).toHaveBeenLastCalledWith(2, undefined, true);
   });
 
   it('draws with the new number when it is changed and generated again', async () => {
@@ -58,7 +58,7 @@ describe('groups screen redraw', () => {
     await fireEvent.press(screen.getByRole('button', { name: groupsText.increase }));
     await fireEvent.press(screen.getByRole('button', { name: groupsText.generate }));
 
-    expect(api.draw).toHaveBeenLastCalledWith(4, undefined);
+    expect(api.draw).toHaveBeenLastCalledWith(4, undefined, true);
   });
 
   it('shows only the last result after several presses in a row', async () => {

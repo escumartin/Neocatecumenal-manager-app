@@ -1,4 +1,4 @@
-Verificado: 2026-11-25 (fuentes: TFG, capítulos 1 y 4, y specs/003-comunidades-hermanos/spec.md)
+Verificado: 2026-12-01 (fuentes: TFG, capítulos 1 y 4, specs/003-comunidades-hermanos/spec.md y specs/006-grupos-matrimonios-historial/spec.md)
 Flujo de solicitud y aprobación de salones (línea 57): fuente `specs/001-reservas-salones/spec.md` FR-005, no el TFG.
 
 # Dominio
@@ -29,6 +29,11 @@ dos grupos coincidan en el mismo salón y franja.
 | Ostiario | encargado de los salones; el principal reparte los salones de la parroquia |
 | Responsable | hermano designado de la comunidad; no es un rol de la app y puede no ser moderador |
 | Salmistas, acólita | roles dentro de una comunidad |
+| Matrimonio | vínculo entre dos hermanos de la misma comunidad, uno como mucho por hermano; se deshace a mano, al borrar a uno o al moverlo de comunidad |
+| Soltero | hermano sin matrimonio registrado, sea cual sea su estado civil real |
+| Unidad de reparto | un matrimonio o un soltero: lo que se reparte cuando no se separan los matrimonios |
+| Reparto usado | reparto de grupos que el moderador o el administrador marca como usado; entra en el historial de la comunidad, que se purga según `specs/006-grupos-matrimonios-historial/spec.md` FR-020 |
+| Ciclo | por hermano, los repartos usados desde que coincidió con todos los demás; se deriva del historial |
 
 ## Roles de la app
 
@@ -59,7 +64,8 @@ Implementados: 1, 2, 3 y 7. Parcial: 4 (agenda mínima de la 001). Propuestos: 5
 ## Reglas de negocio
 
 - Una reserva de lugar no puede solaparse con otra en el mismo lugar: cualquier solape (inicio dentro, fin dentro, envolvente).
-- Generar grupos aleatorios de una comunidad: entre 2 y 20 grupos, reparto lo más uniforme posible; si hay más grupos que miembros, quedan grupos vacíos. Son efímeros: no se persisten.
+- Generar grupos aleatorios de una comunidad: entre 2 y 20 grupos, reparto lo más uniforme posible; si hay más grupos que miembros, quedan grupos vacíos. Por defecto los matrimonios no se separan; si se permite, los cónyuges van a grupos distintos. Los grupos mezclan matrimonios y solteros.
+- Un reparto generado no se guarda hasta que el moderador o el administrador lo marca como usado. El siguiente reparto evita repetir compañeros del ciclo de cada hermano. El historial conserva como mucho los 60 repartos más recientes de la comunidad y borra los que se quedan con menos de 2 integrantes ([FR-020](../../specs/006-grupos-matrimonios-historial/spec.md)); no se purga por ciclo. Un reparto borrado o purgado no puede volver a marcarse con su ficha; borrar a un hermano borra su rastro.
 - El moderador solicita un salón; la solicitud queda pendiente y bloquea la franja; el administrador (ostiario jefe) la aprueba o la rechaza, con motivo opcional al rechazar.
 - El moderador solo opera sobre su comunidad.
 - El administrador elige comunidad antes de operar.
@@ -76,7 +82,7 @@ Implementados: 1, 2, 3 y 7. Parcial: 4 (agenda mínima de la 001). Propuestos: 5
 - Agenda: el moderador y el administrador gestionan eventos (Eucaristías, Palabras, Convivencias, Pasos) con reserva de lugar; el registrado los consulta.
 - Peregrinaciones: consulta por el registrado; gestión por el administrador.
 - Noticias: consulta pública; gestión por el moderador y el administrador.
-- Grupos: el registrado y el moderador generan grupos aleatorios de su comunidad; el administrador, de la que elige.
+- Grupos: el registrado y el moderador generan grupos aleatorios de su comunidad; el administrador, de la que elige. El moderador y el administrador registran matrimonios, marcan repartos como usados y consultan o borran el historial.
 
 ## Fuera de alcance y futuro
 

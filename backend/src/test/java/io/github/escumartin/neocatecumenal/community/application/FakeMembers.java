@@ -17,6 +17,8 @@ final class FakeMembers implements MemberRepository {
     final Map<CommunityId, Long> counts = new HashMap<>();
     final List<CommunityId> queried = new ArrayList<>();
     final Map<MemberId, Member> stored = new LinkedHashMap<>();
+    final List<MemberId> lockedIds = new ArrayList<>();
+    final List<MemberId> clearedIds = new ArrayList<>();
     List<String> log = new ArrayList<>();
     Optional<Member> lockResult;
 
@@ -46,6 +48,7 @@ final class FakeMembers implements MemberRepository {
     @Override
     public Optional<Member> lock(MemberId id) {
         log.add("member-lock");
+        lockedIds.add(id);
         return lockResult != null ? lockResult : findById(id);
     }
 
@@ -64,5 +67,11 @@ final class FakeMembers implements MemberRepository {
     public Optional<Member> findByLinkedUser(UserId userId) {
         return stored.values().stream().filter(member -> member.linkedUserId().equals(Optional.of(userId)))
                 .findFirst();
+    }
+
+    @Override
+    public void clearSpouseReferencesTo(MemberId id) {
+        log.add("member-clear-spouse");
+        clearedIds.add(id);
     }
 }

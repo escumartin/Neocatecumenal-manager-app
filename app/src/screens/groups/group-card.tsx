@@ -2,12 +2,11 @@ import { View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { groupsText } from '@/i18n/es/groups';
 import type { RandomGroup } from '@/lib/api/random-groups-api';
-import { fullNameOf } from '@/lib/members/member-name';
+import { groupLinesOf } from '@/lib/groups/groups-text';
 
 function keyedNames(group: RandomGroup) {
   const seen = new Map<string, number>();
-  return group.members.map((member) => {
-    const name = fullNameOf(member);
+  return groupLinesOf(group).map((name) => {
     const occurrence = (seen.get(name) ?? 0) + 1;
     seen.set(name, occurrence);
     return { key: `${name}#${occurrence}`, name };

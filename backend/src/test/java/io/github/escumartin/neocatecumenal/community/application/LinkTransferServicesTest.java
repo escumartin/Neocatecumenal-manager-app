@@ -38,7 +38,8 @@ class LinkTransferServicesTest {
     private final FakeUserDirectory users = new FakeUserDirectory();
     private final LinkMemberService link = new LinkMemberService(communities, members, users);
     private final UnlinkMemberService unlink = new UnlinkMemberService(communities, members, users);
-    private final TransferMemberService transfer = new TransferMemberService(communities, members, users);
+    private final TransferMemberService transfer = new TransferMemberService(communities, members, users,
+            new RecordingCommunityEvents());
     private final GuardUserLinkService guard = new GuardUserLinkService(communities, members);
     private final Community home = community(CommunityStatus.ACTIVE);
     private final Community other = community(CommunityStatus.ACTIVE);

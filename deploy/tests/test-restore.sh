@@ -18,6 +18,15 @@ member_responsible="00000000-0000-0000-0000-0000000000d3"
 member_linked="00000000-0000-0000-0000-0000000000d4"
 member_old_erasure="00000000-0000-0000-0000-0000000000d5"
 member_untouched="00000000-0000-0000-0000-0000000000d6"
+member_spouse_of_deleted="00000000-0000-0000-0000-0000000000d7"
+member_spouse_of_responsible="00000000-0000-0000-0000-0000000000d8"
+member_married_kept="00000000-0000-0000-0000-0000000000d9"
+member_spouse_of_kept="00000000-0000-0000-0000-0000000000da"
+draw_one="00000000-0000-0000-0000-000000000d11"
+draw_two="00000000-0000-0000-0000-000000000d12"
+draw_three="00000000-0000-0000-0000-000000000d13"
+legacy_member="00000000-0000-0000-0000-0000000000db"
+legacy_erasure="00000000-0000-0000-0000-000000000b11"
 
 run_backup() {
   "$backup" >"$output" 2>&1
@@ -54,13 +63,41 @@ seed_database() {
          ('$member_responsible', '$community_1', 'Anselmo', 'Piedrahita', '600000103', '900000103', null, null, 0),
          ('$member_linked', '$community_1', 'Casimira', 'Villamayor', null, null, null, '$user_erased', 0),
          ('$member_old_erasure', '$community_2', 'Eufrasio', 'Garrapata', '600000104', null, null, null, 0),
-         ('$member_untouched', '$community_2', 'Telesforo', 'Almendral', '600000105', null, null, null, 0)" >/dev/null
+         ('$member_untouched', '$community_2', 'Telesforo', 'Almendral', '600000105', null, null, null, 0),
+         ('$member_spouse_of_deleted', '$community_1', 'Prudencia', 'Mataelpino', null, null, null, null, 0),
+         ('$member_spouse_of_responsible', '$community_1', 'Leocadia', 'Cenicientos', null, null, null, null, 0),
+         ('$member_married_kept', '$community_1', 'Baldomero', 'Navalcarnero', null, null, null, null, 0),
+         ('$member_spouse_of_kept', '$community_1', 'Engracia', 'Colmenarejo', null, null, null, null, 0)" >/dev/null
+  seed_marriages_and_used_draws
   sql "update community set responsible_member_id = '$member_responsible' where id = '$community_1'" >/dev/null
   seed_spaces_and_agenda
   sql "insert into community_contact_consent (id, member_id, field, decision, channel, recorded_by_user_id, recorder_role, notice_given, recorded_at) values
          ('00000000-0000-0000-0000-0000000000f1', '$member_deleted', 'MOBILE', 'GRANTED', 'VERBAL', '$user_kept', 'MODERATOR', true, now())" >/dev/null
   sql "insert into community_erasure (id, member_id, field, erased_at) values
          ('00000000-0000-0000-0000-0000000000f9', '$member_old_erasure', null, now() - interval '1 day')" >/dev/null
+}
+
+seed_marriages_and_used_draws() {
+  sql "update community_member set spouse_id = case id
+         when '$member_deleted' then '$member_spouse_of_deleted'::uuid
+         when '$member_spouse_of_deleted' then '$member_deleted'::uuid
+         when '$member_responsible' then '$member_spouse_of_responsible'::uuid
+         when '$member_spouse_of_responsible' then '$member_responsible'::uuid
+         when '$member_married_kept' then '$member_spouse_of_kept'::uuid
+         when '$member_spouse_of_kept' then '$member_married_kept'::uuid end
+       where id in ('$member_deleted', '$member_spouse_of_deleted', '$member_responsible',
+         '$member_spouse_of_responsible', '$member_married_kept', '$member_spouse_of_kept')" >/dev/null
+  sql "insert into groups_used_draw (id, community_id, group_count, marked_at) values
+         ('$draw_one', '$community_1', 2, now()), ('$draw_two', '$community_1', 2, now()),
+         ('$draw_three', '$community_1', 2, now())" >/dev/null
+  sql "insert into groups_used_draw_member (used_draw_id, member_id, group_number) values
+         ('$draw_one', '$member_deleted', 1), ('$draw_one', '$member_spouse_of_deleted', 1),
+         ('$draw_one', '$member_responsible', 2), ('$draw_one', '$member_spouse_of_responsible', 2),
+         ('$draw_one', '$member_married_kept', 1),
+         ('$draw_two', '$member_deleted', 1), ('$draw_two', '$member_spouse_of_deleted', 1),
+         ('$draw_two', '$member_responsible', 2), ('$draw_two', '$member_spouse_of_responsible', 2),
+         ('$draw_two', '$member_married_kept', 1),
+         ('$draw_three', '$member_deleted', 1), ('$draw_three', '$member_married_kept', 2)" >/dev/null
 }
 
 seed_spaces_and_agenda() {
@@ -127,6 +164,34 @@ restored_database_has_the_erasures() {
     && [ "$(restored "select coalesce(user_id::text, 'null') from community_member where id = '$member_linked'" "$db")" = "null" ] \
     && [ "$(restored "select given_name from community_member where id = '$member_old_erasure'" "$db")" = "Eufrasio" ] \
     && [ "$(restored "select given_name from community_member where id = '$member_untouched'" "$db")" = "Telesforo" ]
+}
+
+restored_database_clears_marriages_and_used_draws() {
+  local db="$1"
+  [ "$(restored "select count(*) from groups_used_draw_member where member_id in ('$member_deleted', '$member_responsible')" "$db")" = "0" ] \
+    && [ "$(restored "select count(*) from community_member where spouse_id in ('$member_deleted', '$member_responsible') or id in ('$member_deleted', '$member_responsible') and spouse_id is not null" "$db")" = "0" ] \
+    && [ "$(restored "select coalesce(spouse_id::text, 'null') from community_member where id = '$member_spouse_of_responsible'" "$db")" = "null" ] \
+    && [ "$(restored "select coalesce(spouse_id::text, 'null') from community_member where id = '$member_spouse_of_deleted'" "$db")" = "null" ] \
+    && [ "$(restored "select spouse_id from community_member where id = '$member_married_kept'" "$db")" = "$member_spouse_of_kept" ] \
+    && [ "$(restored "select spouse_id from community_member where id = '$member_spouse_of_kept'" "$db")" = "$member_married_kept" ] \
+    && [ "$(restored "select count(*) from groups_used_draw_member where member_id in ('$member_spouse_of_deleted', '$member_spouse_of_responsible', '$member_married_kept')" "$db")" = "6" ] \
+    && [ "$(restored "select string_agg(id::text, ',' order by id) from groups_used_draw" "$db")" = "$draw_one,$draw_two" ]
+}
+
+legacy_backup_restores_with_the_usual_erasures() {
+  sql "drop database neocatecumenal with (force)" postgres >/dev/null \
+    && sql "create database neocatecumenal" postgres >/dev/null \
+    && load_schema_until 8 \
+    && sql "insert into identity_community (id, number, active) values ('$community_1', 1, true)" >/dev/null \
+    && sql "insert into community (id, number, status, version) values ('$community_1', 1, 'ACTIVE', 0)" >/dev/null \
+    && sql "insert into community_member (id, community_id, given_name, version) values ('$legacy_member', '$community_1', 'Ceferino', 0)" >/dev/null \
+    && run_backup \
+    && sql "delete from community_member where id = '$legacy_member'" >/dev/null \
+    && sql "insert into community_erasure (id, member_id, field, erased_at) values ('$legacy_erasure', '$legacy_member', null, now())" >/dev/null \
+    && run_restore latest neocat_restore_legacy \
+    && grep -q "hermano $legacy_member: borrado" "$report" \
+    && grep -q 'supresiones aplicadas: 1' "$report" \
+    && ! member_exists neocat_restore_legacy "$legacy_member"
 }
 
 restored_database_anonymizes_spaces_and_agenda() {
@@ -239,8 +304,11 @@ check "con la partición sin montar se rechaza sin crear la base" refuses_an_unm
 check "una instantánea desconocida falla sin crear la base" fails_for_an_unknown_snapshot
 check "sin producción, la fuente es la copia más reciente" restore_from_latest_snapshot_source
 check "la restauración desde la copia más reciente reaplica las mismas supresiones" restored_database_has_the_erasures neocat_restore_two
+check "la base restaurada quita matrimonio y rastro de repartos del hermano borrado y del anonimizado" restored_database_clears_marriages_and_used_draws neocat_restore_one
+check "la restauración desde la copia más reciente quita matrimonio y rastro de repartos" restored_database_clears_marriages_and_used_draws neocat_restore_two
 check "la restauración desde la copia más reciente anonimiza agenda y salones" restored_database_anonymizes_spaces_and_agenda neocat_restore_two
 check "con el volumen de datos vacío, restaurar latest en la base de producción la deja en servicio" recovery_into_the_empty_production_database
+check "una copia anterior a V9 se restaura sin error y reaplica las supresiones de siempre" legacy_backup_restores_with_the_usual_erasures
 check "no quedan bases temporales" no_temporary_database_is_left
 check "la salida nunca muestra secretos" restore_never_prints_secrets
 check "neocat-restore y apply-erasures.sql no llevan comentarios" apply_sql_and_restore_have_no_comments

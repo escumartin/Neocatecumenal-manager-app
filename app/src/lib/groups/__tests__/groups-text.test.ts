@@ -45,4 +45,65 @@ describe('groups text', () => {
   it('gives an empty text for no groups', () => {
     expect(groupsToText([])).toBe('');
   });
+
+  it('writes a couple that shares a group on one line marked as a marriage', () => {
+    const text = groupsToText([
+      {
+        number: 1,
+        members: [
+          { givenName: 'Ana', surnames: 'Pérez', marriedWithNext: true },
+          { givenName: 'Luis', surnames: 'Gómez' },
+          { givenName: 'Marta' },
+        ],
+      },
+    ]);
+
+    expect(text).toBe('Grupo 1\nAna Pérez y Luis Gómez (matrimonio)\nMarta');
+  });
+
+  it('keeps a couple at the position of the first spouse', () => {
+    const text = groupsToText([
+      {
+        number: 1,
+        members: [
+          { givenName: 'Bea' },
+          { givenName: 'Carlos', marriedWithNext: true },
+          { givenName: 'Diana' },
+          { givenName: 'Eva' },
+        ],
+      },
+    ]);
+
+    expect(text.split('\n')).toEqual(['Grupo 1', 'Bea', 'Carlos y Diana (matrimonio)', 'Eva']);
+  });
+
+  it('writes several couples of the same group', () => {
+    const text = groupsToText([
+      {
+        number: 1,
+        members: [
+          { givenName: 'Ana', marriedWithNext: true },
+          { givenName: 'Luis' },
+          { givenName: 'Eva', marriedWithNext: true },
+          { givenName: 'Raúl' },
+        ],
+      },
+    ]);
+
+    expect(text.split('\n')).toEqual(['Grupo 1', 'Ana y Luis (matrimonio)', 'Eva y Raúl (matrimonio)']);
+  });
+
+  it('does not invent a couple when the last member claims a next one', () => {
+    const text = groupsToText([{ number: 1, members: [{ givenName: 'Ana', marriedWithNext: true }] }]);
+
+    expect(text).toBe('Grupo 1\nAna');
+  });
+
+  it('writes a member without the marriage flag as a plain name', () => {
+    const text = groupsToText([
+      { number: 1, members: [{ givenName: 'Ana', marriedWithNext: false }, { givenName: 'Luis' }] },
+    ]);
+
+    expect(text).toBe('Grupo 1\nAna\nLuis');
+  });
 });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Stepper } from '@/components/ui/stepper';
+import { SwitchRow } from '@/components/ui/switch-row';
 import { StateView } from '@/components/ui/state-view';
 import { Text } from '@/components/ui/text';
 import { useRandomGroups } from '@/hooks/groups/use-random-groups';
@@ -24,15 +25,17 @@ type Props = {
   api?: RandomGroupsApi;
   communitiesApi?: CommunitiesApi;
   initialCommunityId?: string;
+  onOpenHistory?: (communityId?: string) => void;
 };
 
-export function GroupsScreen({ api, communitiesApi, initialCommunityId }: Props) {
-  const { status: sessionStatus, canChooseCommunity } = useCurrentUser();
+export function GroupsScreen({ api, communitiesApi, initialCommunityId, onOpenHistory }: Props) {
+  const { status: sessionStatus, canChooseCommunity, isModerator } = useCurrentUser();
   const [chosen, setChosen] = useState<string | null>(initialCommunityId ?? null);
   const [count, setCount] = useState(INITIAL_GROUP_COUNT);
+  const [keepCouples, setKeepCouples] = useState(true);
   const communityId = canChooseCommunity ? (chosen ?? undefined) : undefined;
   const needsChoice = canChooseCommunity && chosen === null;
-  const { status, groups, generate, redraw } = useRandomGroups(communityId, api, sessionStatus === 'authenticated');
+  const { status, groups, unevenSizes, drawToken, generate, redraw } = useRandomGroups(communityId, api, sessionStatus === 'authenticated');
   const ordered = [...groups].sort((first, second) => first.number - second.number);
 
   return (
@@ -56,13 +59,24 @@ export function GroupsScreen({ api, communitiesApi, initialCommunityId }: Props)
         onIncrement={() => setCount(incrementGroupCount)}
         onDecrement={() => setCount(decrementGroupCount)}
       />
+      <SwitchRow label={groupsText.keepCouples} value={keepCouples} onValueChange={setKeepCouples} />
       <Button
         accessibilityLabel={groupsText.generate}
         disabled={needsChoice}
-        onPress={() => void generate(count)}
+        onPress={() => void generate(count, keepCouples)}
       >
         <Text>{groupsText.generate}</Text>
       </Button>
+      {isModerator && onOpenHistory ? (
+        <Button
+          variant="outline"
+          accessibilityLabel={groupsText.history.open}
+          disabled={needsChoice}
+          onPress={() => onOpenHistory(communityId)}
+        >
+          <Text>{groupsText.history.open}</Text>
+        </Button>
+      ) : null}
       {status === 'loading' ? <StateView kind="loading" message={groupsText.loading} /> : null}
       {status === 'error' ? (
         <StateView
@@ -80,7 +94,12 @@ export function GroupsScreen({ api, communitiesApi, initialCommunityId }: Props)
           <Button variant="outline" accessibilityLabel={groupsText.redraw} onPress={() => void redraw()}>
             <Text>{groupsText.redraw}</Text>
           </Button>
-          <ResultActions groups={groups} />
+          {unevenSizes ? (
+            <Text role="status" accessibilityLiveRegion="polite">
+              {groupsText.unevenSizes}
+            </Text>
+          ) : null}
+          <ResultActions groups={groups} drawToken={drawToken} api={api} />
           {ordered.map((group) => (
             <GroupCard key={group.number} group={group} />
           ))}

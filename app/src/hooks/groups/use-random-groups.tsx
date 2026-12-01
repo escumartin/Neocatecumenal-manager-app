@@ -5,10 +5,18 @@ import type { RandomGroup, RandomGroupsApi, RandomGroupsResult } from '@/lib/api
 
 export type RandomGroupsStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'deactivated' | 'forbidden' | 'error';
 
-type State = { key: string; status: RandomGroupsStatus; groups: RandomGroup[] };
+type State = {
+  key: string;
+  status: RandomGroupsStatus;
+  groups: RandomGroup[];
+  unevenSizes: boolean;
+  drawToken?: string;
+};
+
+type Request = { groupCount: number; keepCouplesTogether: boolean };
 
 function idleFor(key: string): State {
-  return { key, status: 'idle', groups: [] };
+  return { key, status: 'idle', groups: [], unevenSizes: false };
 }
 
 function statusOfFailure(failure: Extract<RandomGroupsResult, { ok: false }>): RandomGroupsStatus {
@@ -24,10 +32,16 @@ function statusOfFailure(failure: Extract<RandomGroupsResult, { ok: false }>): R
 
 function toState(key: string, result: RandomGroupsResult): State {
   if (!result.ok) {
-    return { key, status: statusOfFailure(result), groups: [] };
+    return { key, status: statusOfFailure(result), groups: [], unevenSizes: false };
   }
   const everyGroupEmpty = result.groups.every((group) => group.members.length === 0);
-  return { key, status: everyGroupEmpty ? 'empty' : 'ready', groups: result.groups };
+  return {
+    key,
+    status: everyGroupEmpty ? 'empty' : 'ready',
+    groups: result.groups,
+    unevenSizes: result.unevenSizes === true,
+    ...(result.drawToken && !everyGroupEmpty ? { drawToken: result.drawToken } : {}),
+  };
 }
 
 export function useRandomGroups(
@@ -38,27 +52,27 @@ export function useRandomGroups(
   const key = communityId ?? '';
   const [state, setState] = useState<State>(idleFor(key));
   const sequence = useRef(0);
-  const lastCount = useRef<number | null>(null);
+  const lastRequest = useRef<Request | null>(null);
 
   useEffect(
     () => () => {
       sequence.current += 1;
-      lastCount.current = null;
+      lastRequest.current = null;
       setState(idleFor(key));
     },
     [key, enabled],
   );
 
   const generate = useCallback(
-    async (groupCount: number) => {
+    async (groupCount: number, keepCouplesTogether = true) => {
       const id = ++sequence.current;
-      lastCount.current = groupCount;
-      setState({ key, status: 'loading', groups: [] });
-      let next: State = { key, status: 'error', groups: [] };
+      lastRequest.current = { groupCount, keepCouplesTogether };
+      setState({ key, status: 'loading', groups: [], unevenSizes: false });
+      let next: State = { key, status: 'error', groups: [], unevenSizes: false };
       try {
-        next = toState(key, await api.draw(groupCount, communityId));
+        next = toState(key, await api.draw(groupCount, communityId, keepCouplesTogether));
       } catch {
-        next = { key, status: 'error', groups: [] };
+        next = { key, status: 'error', groups: [], unevenSizes: false };
       }
       if (id === sequence.current) {
         setState(next);
@@ -68,11 +82,18 @@ export function useRandomGroups(
   );
 
   const redraw = useCallback(async () => {
-    if (lastCount.current !== null) {
-      await generate(lastCount.current);
+    if (lastRequest.current !== null) {
+      await generate(lastRequest.current.groupCount, lastRequest.current.keepCouplesTogether);
     }
   }, [generate]);
 
   const current = enabled && state.key === key ? state : idleFor(key);
-  return { status: current.status, groups: current.groups, generate, redraw };
+  return {
+    status: current.status,
+    groups: current.groups,
+    unevenSizes: current.unevenSizes,
+    drawToken: current.drawToken,
+    generate,
+    redraw,
+  };
 }

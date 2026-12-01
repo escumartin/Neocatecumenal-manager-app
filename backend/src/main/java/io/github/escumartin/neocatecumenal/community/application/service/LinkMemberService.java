@@ -41,6 +41,6 @@ public class LinkMemberService implements LinkMember {
         members.save(member);
         log.atInfo().addKeyValue("actorId", actor.id().value()).addKeyValue("memberId", id.value())
                 .addKeyValue("userId", userId.value()).log("Hermano vinculado a un usuario");
-        return new MemberView(member, MemberLocks.isResponsible(communities, member));
+        return MemberViews.of(actor, members, member, MemberLocks.isResponsible(communities, member));
     }
 }

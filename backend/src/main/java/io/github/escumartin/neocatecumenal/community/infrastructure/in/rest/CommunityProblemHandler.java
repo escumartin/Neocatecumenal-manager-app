@@ -37,6 +37,8 @@ public class CommunityProblemHandler {
             Map.entry("USER_ALREADY_LINKED", "El usuario ya está vinculado a otro hermano"),
             Map.entry("USER_LINKED_TO_MEMBER", "El usuario está vinculado a un hermano"),
             Map.entry("MEMBER_NOT_LINKED", "El hermano no tiene usuario vinculado"),
+            Map.entry("MEMBER_ALREADY_MARRIED", "El hermano ya tiene matrimonio"),
+            Map.entry("MEMBER_NOT_MARRIED", "El hermano no tiene matrimonio"),
             Map.entry("CONCURRENT_MODIFICATION", "Los datos han cambiado mientras se editaban"),
             Map.entry("SELF_ACTION_FORBIDDEN", "Acción no permitida sobre uno mismo"),
             Map.entry("LAST_MODERATOR", "La comunidad se quedaría sin moderador"),

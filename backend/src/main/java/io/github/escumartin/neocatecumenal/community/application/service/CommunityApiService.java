@@ -8,6 +8,7 @@ import io.github.escumartin.neocatecumenal.community.application.port.out.Member
 import io.github.escumartin.neocatecumenal.community.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.community.domain.CommunityStatus;
 import io.github.escumartin.neocatecumenal.community.domain.DirectoryOrder;
+import io.github.escumartin.neocatecumenal.community.domain.MemberId;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,14 @@ public class CommunityApiService implements CommunityApi {
         return communities.findById(id).map(community -> new CommunityRoster(
                 community.status() == CommunityStatus.ACTIVE,
                 DirectoryOrder.sorted(members.findByCommunity(id)).stream()
-                        .map(member -> new RosterMember(member.name().givenName(), member.name().surnames()))
+                        .map(member -> new RosterMember(member.id().value(), member.name().givenName(),
+                                member.name().surnames(), member.spouse().map(MemberId::value)))
                         .toList()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> communityOfMember(UUID memberId) {
+        return members.findById(new MemberId(memberId)).map(member -> member.communityId().value());
     }
 }

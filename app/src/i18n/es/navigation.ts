@@ -22,10 +22,12 @@ export const navigationText = {
   editMember: 'Hermano',
   memberContact: 'Datos de contacto',
   memberLink: 'Vincular con un usuario',
+  memberMarriage: 'Registrar matrimonio',
   memberTransfer: 'Trasladar hermano',
   memberDataExport: 'Copia de los datos',
   directoryMember: 'Hermano',
   groups: 'Grupos',
+  groupsHistory: 'Historial de grupos',
   management: {
     users: 'Usuarios',
     rooms: 'Salones',

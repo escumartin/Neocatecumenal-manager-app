@@ -86,6 +86,7 @@ public class GroupsProblemHandler {
             case "NOT_FOUND" -> respond(HttpStatus.NOT_FOUND, "Recurso no encontrado", code);
             case "UNAUTHENTICATED" -> respond(HttpStatus.UNAUTHORIZED, "Autenticación requerida", code);
             case "COMMUNITY_DEACTIVATED" -> respond(HttpStatus.CONFLICT, "La comunidad está desactivada", code);
+            case "DRAW_EXPIRED" -> respond(HttpStatus.CONFLICT, "El reparto ha caducado", code);
             default -> internalError(exception);
         };
     }

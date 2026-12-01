@@ -206,4 +206,15 @@ describe('directory screen', () => {
     expect(screen.getByText('Marta')).toBeOnTheScreen();
     expect(screen.getByText(membersText.list.responsible)).toBeOnTheScreen();
   });
+
+  it('does not show the marriage of a member', async () => {
+    const withSpouse = { ...ana, spouse: { id: 'spouse-id', givenName: 'Raúl', surnames: 'Gómez' } };
+    const api = fakeMembersApi({ list: jest.fn().mockResolvedValue({ ok: true, members: [withSpouse] }) });
+    const { element } = directory(api);
+    await renderAs('MODERATOR', element);
+
+    expect(await screen.findByText('Ana Pérez')).toBeOnTheScreen();
+    expect(screen.queryByText(/Raúl/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(new RegExp(membersText.marriage.row))).not.toBeOnTheScreen();
+  });
 });

@@ -45,6 +45,19 @@ begin
 
     for erasure in select member_id, field from neocat_pending_community order by erased_at, id loop
         if erasure.field is null then
+            if exists (select 1 from information_schema.columns
+                       where table_schema = 'public' and table_name = 'community_member' and column_name = 'spouse_id') then
+                execute 'update community_member set spouse_id = null where spouse_id = $1 or id = $1'
+                    using erasure.member_id;
+            end if;
+            if to_regclass('groups_used_draw_member') is not null then
+                execute 'delete from groups_used_draw_member where member_id = $1' using erasure.member_id;
+                execute 'delete from groups_used_draw where id in (
+                             select used_draw_id from groups_used_draw_member
+                             group by used_draw_id having count(*) < 2)';
+                execute 'delete from groups_used_draw where not exists (
+                             select 1 from groups_used_draw_member where used_draw_id = groups_used_draw.id)';
+            end if;
             begin
                 delete from community_member where id = erasure.member_id;
                 get diagnostics affected = row_count;

@@ -163,6 +163,52 @@ describe('members api', () => {
   });
 });
 
+describe('marriage api', () => {
+  const SPOUSE = '6f1c1f1e-0000-4000-8000-000000000042';
+
+  it('registers a marriage with PUT .../spouse', async () => {
+    const married = { ...member, spouse: { id: SPOUSE, givenName: 'Luis' } };
+    const { api, fetch } = apiWith(jsonResponse(200, married));
+
+    expect(await api.registerMarriage(ID, SPOUSE)).toEqual({ ok: true, member: married });
+    expect(sentRequest(fetch).method).toBe('PUT');
+    expect(sentRequest(fetch).url).toBe(`http://localhost/api/members/${ID}/spouse`);
+    expect(await sentRequest(fetch).json()).toEqual({ spouseId: SPOUSE });
+  });
+
+  it('reports the code of a refused registration', async () => {
+    const { api } = apiWith(jsonResponse(409, { code: 'MEMBER_ALREADY_MARRIED' }));
+
+    expect(await api.registerMarriage(ID, SPOUSE)).toEqual({ ok: false, status: 409, code: 'MEMBER_ALREADY_MARRIED' });
+  });
+
+  it('reports the field errors of an invalid spouse', async () => {
+    const errors = [{ field: 'spouseId', code: 'SPOUSE_IS_SAME_MEMBER' }];
+    const { api } = apiWith(jsonResponse(422, { code: 'VALIDATION_FAILED', errors }));
+
+    expect(await api.registerMarriage(ID, ID)).toEqual({
+      ok: false,
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      fieldErrors: errors,
+    });
+  });
+
+  it('dissolves a marriage with DELETE .../spouse', async () => {
+    const { api, fetch } = apiWith(new Response(null, { status: 204 }));
+
+    expect(await api.dissolveMarriage(ID)).toEqual({ ok: true });
+    expect(sentRequest(fetch).method).toBe('DELETE');
+    expect(sentRequest(fetch).url).toBe(`http://localhost/api/members/${ID}/spouse`);
+  });
+
+  it('reports a refused dissolution', async () => {
+    const { api } = apiWith(jsonResponse(409, { code: 'MEMBER_NOT_MARRIED' }));
+
+    expect(await api.dissolveMarriage(ID)).toEqual({ ok: false, status: 409, code: 'MEMBER_NOT_MARRIED' });
+  });
+});
+
 describe('my member api', () => {
   const mine = { member, currentConsents: [] };
 

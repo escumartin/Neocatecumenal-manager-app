@@ -29,6 +29,7 @@ import { ConsentSection, type ConsentChannelChoice } from './consent-section';
 import { ContactFields, contactMessages } from './contact-fields';
 import { MemberDeleteAction } from './delete-member';
 import { MemberLinkActions } from './link-actions';
+import { MemberMarriageActions } from './marriage-actions';
 
 type Props = {
   memberId?: string;
@@ -39,6 +40,7 @@ type Props = {
   onOpenContact?: (memberId: string) => void;
   onOpenLink?: (memberId: string) => void;
   onOpenTransfer?: (memberId: string) => void;
+  onOpenMarriage?: (memberId: string) => void;
   onOpenExport?: (memberId: string) => void;
   onDeleted?: () => void;
 };
@@ -52,6 +54,7 @@ export function MemberForm({
   onOpenContact,
   onOpenLink,
   onOpenTransfer,
+  onOpenMarriage,
   onOpenExport,
   onDeleted,
 }: Props) {
@@ -64,6 +67,7 @@ export function MemberForm({
         onOpenContact={onOpenContact}
         onOpenLink={onOpenLink}
         onOpenTransfer={onOpenTransfer}
+        onOpenMarriage={onOpenMarriage}
         onOpenExport={onOpenExport}
         onDeleted={onDeleted}
       />
@@ -79,6 +83,7 @@ function ExistingMember({
   onOpenContact,
   onOpenLink,
   onOpenTransfer,
+  onOpenMarriage,
   onOpenExport,
   onDeleted,
 }: {
@@ -88,6 +93,7 @@ function ExistingMember({
   onOpenContact?: (memberId: string) => void;
   onOpenLink?: (memberId: string) => void;
   onOpenTransfer?: (memberId: string) => void;
+  onOpenMarriage?: (memberId: string) => void;
   onOpenExport?: (memberId: string) => void;
   onDeleted?: () => void;
 }) {
@@ -123,9 +129,10 @@ function ExistingMember({
       onOpenContact={onOpenContact}
       onOpenLink={onOpenLink}
       onOpenTransfer={onOpenTransfer}
+      onOpenMarriage={onOpenMarriage}
       onOpenExport={onOpenExport}
       onDeleted={onDeleted}
-      onUnlinked={() => void refresh()}
+      onRefresh={() => void refresh()}
     />
   );
 }
@@ -139,9 +146,10 @@ type FieldsProps = {
   onOpenContact?: (memberId: string) => void;
   onOpenLink?: (memberId: string) => void;
   onOpenTransfer?: (memberId: string) => void;
+  onOpenMarriage?: (memberId: string) => void;
   onOpenExport?: (memberId: string) => void;
   onDeleted?: () => void;
-  onUnlinked?: () => void;
+  onRefresh?: () => void;
 };
 
 function MemberFields({
@@ -153,9 +161,10 @@ function MemberFields({
   onOpenContact,
   onOpenLink,
   onOpenTransfer,
+  onOpenMarriage,
   onOpenExport,
   onDeleted,
-  onUnlinked,
+  onRefresh,
 }: FieldsProps) {
   const { save } = useMemberSave(initial?.id, api);
   const { user, isAdministrator } = useCurrentUser();
@@ -292,7 +301,13 @@ function MemberFields({
             api={api}
             onOpenLink={onOpenLink}
             onOpenTransfer={onOpenTransfer}
-            onUnlinked={() => onUnlinked?.()}
+            onUnlinked={() => onRefresh?.()}
+          />
+          <MemberMarriageActions
+            member={initial}
+            api={api}
+            onOpenMarriage={onOpenMarriage}
+            onDissolved={() => onRefresh?.()}
           />
           <MemberDeleteAction member={initial} api={api} onDeleted={() => onDeleted?.()} />
         </>
