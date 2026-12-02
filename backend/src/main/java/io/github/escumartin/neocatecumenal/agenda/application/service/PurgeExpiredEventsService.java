@@ -23,7 +23,7 @@ public class PurgeExpiredEventsService implements PurgeExpiredEvents {
     @Override
     @Transactional
     public void purge() {
-        int deleted = events.deleteWithDateBefore(LocalDate.now(clock).minusYears(1));
+        int deleted = events.deleteEndedBefore(LocalDate.now(clock).minusYears(1));
         if (deleted > 0) {
             log.atInfo().addKeyValue("events", deleted).log("Eventos caducados eliminados");
         }

@@ -3,7 +3,7 @@ import { HeaderButton } from '@/components/navigation/header-button';
 import { useCurrentUser } from '@/hooks/session/use-current-user';
 import { navigationText } from '@/i18n/es/navigation';
 import { navigationFor } from '@/lib/auth/navigation-permissions';
-import { RoomOccupancyScreen } from '@/screens/rooms/room-occupancy';
+import { AgendaListScreen } from '@/screens/events/agenda-list';
 
 export default function AgendaRoute() {
   const router = useRouter();
@@ -15,16 +15,26 @@ export default function AgendaRoute() {
         options={{
           headerRight: canCreateEvent
             ? () => (
-                <HeaderButton
-                  label={navigationText.newEvent}
-                  visibleText="+"
-                  onPress={() => router.push('/agenda/nuevo')}
-                />
+                <>
+                  <HeaderButton
+                    label={navigationText.roomOccupancy}
+                    visibleText="▦"
+                    onPress={() => router.push('/agenda/ocupacion')}
+                  />
+                  <HeaderButton
+                    label={navigationText.newEvent}
+                    visibleText="+"
+                    onPress={() => router.push('/agenda/nuevo')}
+                  />
+                </>
               )
             : undefined,
         }}
       />
-      <RoomOccupancyScreen />
+      <AgendaListScreen
+        onOpen={(eventId) => router.push(`/agenda/${eventId}`)}
+        onCreate={() => router.push('/agenda/nuevo')}
+      />
     </>
   );
 }

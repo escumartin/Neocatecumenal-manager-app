@@ -4,6 +4,7 @@ import type { BookingStatusName } from '@/i18n/es/bookings';
 const tones: Record<BookingStatusName, StatusTone> = {
   PENDING: 'warning',
   APPROVED: 'success',
+  CONFIRMED: 'success',
   REJECTED: 'destructive',
   CANCELLED: 'neutral',
 };

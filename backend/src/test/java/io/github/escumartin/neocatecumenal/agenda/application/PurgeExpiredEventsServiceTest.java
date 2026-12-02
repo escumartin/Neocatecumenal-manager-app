@@ -6,6 +6,7 @@ import io.github.escumartin.neocatecumenal.agenda.application.service.PurgeExpir
 import io.github.escumartin.neocatecumenal.agenda.domain.BookingRequestId;
 import io.github.escumartin.neocatecumenal.agenda.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.agenda.domain.Event;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventFixtures;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventId;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventTitle;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventType;
@@ -37,10 +38,7 @@ class PurgeExpiredEventsServiceTest {
     }
 
     private Event on(LocalDate date) {
-        return events.save(Event.restore(new EventId(UUID.randomUUID()), new CommunityId(UUID.randomUUID()),
-                EventType.WORD, new EventTitle("Opening word"), date,
-                new TimeSlot(LocalTime.of(18, 0), LocalTime.of(20, 0)), new RoomId(UUID.randomUUID()),
-                new BookingRequestId(UUID.randomUUID()), new UserId(UUID.randomUUID()),
+        return events.save(EventFixtures.wordOn(date, new UserId(UUID.randomUUID()),
                 Instant.parse("2030-05-01T10:00:00Z")));
     }
 

@@ -8,11 +8,12 @@ import { navigationFor } from '@/lib/auth/navigation-permissions';
 type Props = {
   onOpenUsers: () => void;
   onOpenRooms: () => void;
+  onOpenVenues: () => void;
   onOpenCommunities: () => void;
   onOpenMembers: () => void;
 };
 
-export function ManagementMenu({ onOpenUsers, onOpenRooms, onOpenCommunities, onOpenMembers }: Props) {
+export function ManagementMenu({ onOpenUsers, onOpenRooms, onOpenVenues, onOpenCommunities, onOpenMembers }: Props) {
   const { me } = useSession();
   const { canManageUsers, canManageMembers, canManageRooms, canManageCommunities } = navigationFor(me?.role);
 
@@ -31,6 +32,9 @@ export function ManagementMenu({ onOpenUsers, onOpenRooms, onOpenCommunities, on
         ) : null}
         {canManageRooms ? (
           <ListRow title={navigationText.management.rooms} icon="door.left.hand.open" onPress={onOpenRooms} />
+        ) : null}
+        {canManageRooms ? (
+          <ListRow title={navigationText.management.venues} icon="building.2" onPress={onOpenVenues} />
         ) : null}
         {canManageCommunities ? (
           <ListRow title={navigationText.management.communities} icon="person.3" onPress={onOpenCommunities} />

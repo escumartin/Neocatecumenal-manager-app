@@ -7,6 +7,7 @@ import io.github.escumartin.neocatecumenal.spaces.domain.BookingRequestId;
 import io.github.escumartin.neocatecumenal.spaces.domain.BookingRequestStatus;
 import io.github.escumartin.neocatecumenal.spaces.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.spaces.domain.Conflict;
+import io.github.escumartin.neocatecumenal.spaces.domain.EventId;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomId;
 import io.github.escumartin.neocatecumenal.spaces.domain.TimeSlot;
 import io.github.escumartin.neocatecumenal.spaces.domain.UserId;
@@ -32,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BookingRequestPersistenceAdapter implements BookingRequestRepository {
 
     private static final Logger log = LoggerFactory.getLogger(BookingRequestPersistenceAdapter.class);
-    private static final Set<String> SLOT_COLLISION_STATES = Set.of("23P01", "40P01");
+    private static final String EXCLUSION_VIOLATION = "23P01";
     private static final Sort ORDER = Sort.by("firstDate", "startTime", "createdAt", "id");
 
     private final BookingRequestSpringDataRepository repository;
@@ -57,7 +58,9 @@ public class BookingRequestPersistenceAdapter implements BookingRequestRepositor
             return BookingRequestPersistenceMapper.toDomain(repository.saveAndFlush(entity));
         } catch (DataAccessException failure) {
             if (collidesOnSlot(failure)) {
-                log.atInfo().log("Colisión de franja detectada por la base de datos");
+                log.atWarn().addKeyValue("roomId", request.roomId().value())
+                        .addKeyValue("bookingRequestId", request.id().value())
+                        .log("Colisión de franja detectada por la base de datos");
                 throw new RoomOccupied(List.of());
             }
             throw failure;
@@ -66,7 +69,7 @@ public class BookingRequestPersistenceAdapter implements BookingRequestRepositor
 
     private static boolean collidesOnSlot(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql && SLOT_COLLISION_STATES.contains(sql.getSQLState())) {
+            if (cause instanceof SQLException sql && EXCLUSION_VIOLATION.equals(sql.getSQLState())) {
                 return true;
             }
         }
@@ -80,12 +83,24 @@ public class BookingRequestPersistenceAdapter implements BookingRequestRepositor
     }
 
     @Override
-    public List<Conflict> findConflicts(RoomId roomId, Collection<LocalDate> dates, TimeSlot slot) {
-        return repository.findOverlapping(roomId.value(), dates, BookingStatus.activeStatuses(), slot.start(),
-                slot.end()).stream()
+    public List<Conflict> findConflicts(RoomId roomId, Collection<LocalDate> dates, TimeSlot slot,
+            Optional<EventId> excludedEventId) {
+        List<BookingEntity> overlapping = excludedEventId
+                .map(excluded -> repository.findOverlappingExcluding(roomId.value(), dates,
+                        BookingStatus.activeStatuses(), slot.start(), slot.end(), excluded.value()))
+                .orElseGet(() -> repository.findOverlapping(roomId.value(), dates, BookingStatus.activeStatuses(),
+                        slot.start(), slot.end()));
+        return overlapping.stream()
                 .map(booking -> new Conflict(booking.bookingDate,
                         new TimeSlot(booking.startTime, booking.endTime)))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingRequest> findAllById(Collection<BookingRequestId> ids) {
+        return repository.findAllById(ids.stream().map(BookingRequestId::value).toList()).stream()
+                .map(BookingRequestPersistenceMapper::toDomain).toList();
     }
 
     @Override

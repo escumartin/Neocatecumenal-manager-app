@@ -18,7 +18,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class AgendaSchemaMigrationIT {
 
     private static final String CHECK_VIOLATION = "23514";
-    private static final String UNIQUE_VIOLATION = "23505";
     private static final String STRING_TOO_LONG = "22001";
 
     @Container
@@ -33,7 +32,7 @@ class AgendaSchemaMigrationIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbc.execute("truncate event");
+        jdbc.execute("truncate event cascade");
     }
 
     private void insertEvent(String type, String title, String start, String end, UUID bookingRequestId) {
@@ -76,14 +75,6 @@ class AgendaSchemaMigrationIT {
     void rejectsAnEventWhoseEndIsNotAfterItsStart() {
         assertSqlState(() -> insertEvent("WORD", "Evening word", "20:00", "20:00", UUID.randomUUID()),
                 CHECK_VIOLATION);
-    }
-
-    @Test
-    void rejectsTwoEventsForTheSameBookingRequest() {
-        UUID bookingRequest = UUID.randomUUID();
-        insertEvent("WORD", "Evening word", "19:00", "20:30", bookingRequest);
-
-        assertSqlState(() -> insertEvent("WORD", "Other word", "21:00", "22:00", bookingRequest), UNIQUE_VIOLATION);
     }
 
     @Test

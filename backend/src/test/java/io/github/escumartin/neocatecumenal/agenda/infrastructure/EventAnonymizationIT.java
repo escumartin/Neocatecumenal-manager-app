@@ -9,6 +9,7 @@ import io.github.escumartin.neocatecumenal.agenda.application.port.out.EventRepo
 import io.github.escumartin.neocatecumenal.agenda.domain.BookingRequestId;
 import io.github.escumartin.neocatecumenal.agenda.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.agenda.domain.Event;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventFixtures;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventId;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventTitle;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventType;
@@ -62,10 +63,7 @@ class EventAnonymizationIT {
     }
 
     private Event storedBy(UserId creator) {
-        return events.save(Event.restore(new EventId(UUID.randomUUID()), new CommunityId(UUID.randomUUID()),
-                EventType.WORD, new EventTitle("Opening word"), LocalDate.now().plusDays(10),
-                new TimeSlot(LocalTime.of(18, 0), LocalTime.of(20, 0)), new RoomId(UUID.randomUUID()),
-                new BookingRequestId(UUID.randomUUID()), creator, Instant.now()));
+        return events.save(EventFixtures.wordOn(LocalDate.now().plusDays(10), creator, Instant.now()));
     }
 
     @Test

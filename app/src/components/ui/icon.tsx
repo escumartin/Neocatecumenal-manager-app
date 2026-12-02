@@ -9,6 +9,7 @@ const glyphs = {
   'person.3': '☻',
   'person.crop.rectangle': '▣',
   'door.left.hand.open': '▭',
+  'building.2': '▥',
   'key': '⚷',
   'rectangle.portrait.and.arrow.right': '⇥',
   'tray': '▤',

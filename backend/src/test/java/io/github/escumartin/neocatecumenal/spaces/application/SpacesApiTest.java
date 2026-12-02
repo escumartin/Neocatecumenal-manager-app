@@ -183,7 +183,13 @@ class SpacesApiTest {
         }
 
         @Override
-        public List<Conflict> findConflicts(RoomId roomId, Collection<LocalDate> dates, TimeSlot slot) {
+        public List<Conflict> findConflicts(RoomId roomId, Collection<LocalDate> dates, TimeSlot slot,
+                Optional<EventId> excludedEventId) {
+            return List.of();
+        }
+
+        @Override
+        public List<BookingRequest> findAllById(Collection<BookingRequestId> ids) {
             return List.of();
         }
 

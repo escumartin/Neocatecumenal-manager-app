@@ -20,6 +20,19 @@ web_base="neocatecumenal-web:local"
 backend_probe="neocatecumenal-backend:probe"
 backend_broken="neocatecumenal-backend:broken"
 backend_unhealthy="neocatecumenal-backend:unhealthy"
+backend_previous_release="neocatecumenal-backend:previous-release"
+previous_release_ref="${NEOCAT_PREVIOUS_RELEASE_REF:-master}"
+previous_release_revision="$(git -C "$root" rev-parse "$previous_release_ref")"
+session_token="session-token-sentinel"
+seed_community="00000000-0000-0000-0000-000000000c01"
+seed_user="00000000-0000-0000-0000-0000000000a1"
+seed_room="00000000-0000-0000-0000-000000000501"
+seed_request="00000000-0000-0000-0000-000000000511"
+seed_word_event="00000000-0000-0000-0000-000000000521"
+seed_eucharist_event="00000000-0000-0000-0000-000000000523"
+seed_hotel_event="00000000-0000-0000-0000-000000000524"
+seed_hotel_venue="00000000-0000-0000-0000-000000000531"
+seed_hotel_booking="00000000-0000-0000-0000-000000000541"
 
 work="$(mktemp -d)"
 export NEOCAT_HOME="$work/home"
@@ -51,7 +64,7 @@ compose() {
 
 remove_probe_images() {
   docker rmi -f "$registry_host/neocat-backend:production" "$registry_host/neocat-web:production" \
-    "$backend_probe" "$backend_broken" "$backend_unhealthy" \
+    "$backend_probe" "$backend_broken" "$backend_unhealthy" "$backend_previous_release" \
     neocatecumenal-backend:previous neocatecumenal-web:previous >/dev/null 2>&1
 }
 
@@ -122,6 +135,14 @@ build_images() {
   fi
 }
 
+build_previous_release_image() {
+  local source
+  source="$(mktemp -d "$work/previous.XXXXXX")"
+  git -C "$root" archive "$previous_release_ref" backend api | tar -x -C "$source" \
+    && docker build --build-context "api=$source/api" --build-arg "SERVICE_REVISION=$previous_release_revision" \
+      -t "$backend_previous_release" "$source/backend" >/dev/null
+}
+
 derive() {
   local tag="$1" instructions="$2" context
   context="$(mktemp -d "$work/derive.XXXXXX")"
@@ -135,6 +156,32 @@ build_derived_images() {
   derive "$backend_broken" "COPY --chown=10001:10001 V9999__broken.sql /broken/V9999__broken.sql
 ENV SPRING_FLYWAY_LOCATIONS=classpath:db/migration,filesystem:/broken" || return 1
   derive "$backend_unhealthy" "ENV SERVER_PORT=9999" || return 1
+}
+
+sql() {
+  compose exec -T postgres sh -c \
+    'user="$(cat /run/secrets/database_username)"; exec psql -U "$user" -d neocatecumenal -v ON_ERROR_STOP=1 -qAt -c "$0"' \
+    "$1"
+}
+
+api_status() {
+  curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $session_token" "$base_url$1"
+}
+
+seed_agenda_data() {
+  local token_hash
+  token_hash="$(printf '%s' "$session_token" | openssl dgst -sha256 -binary | od -An -tx1 | tr -d ' \n')"
+  sql "insert into identity_community (id, number, active) values ('$seed_community', 1, true)" \
+    && sql "insert into identity_user (id, access_id, name, role, community_id, password_hash, password_change_required, privacy_notice_version, privacy_notice_accepted_at, version) values ('$seed_user', 100001, 'Usuario ficticio', 'ADMINISTRATOR', '$seed_community', 'hash-ficticio', false, 'v1', now(), 0)" \
+    && sql "insert into identity_session (id, user_id, token_hash, created_at, last_used_at) values ('00000000-0000-0000-0000-0000000000e1', '$seed_user', decode('$token_hash', 'hex'), now(), now())" \
+    && sql "insert into room (id, name, active, version, created_at) values ('$seed_room', 'Salón ficticio', true, 0, now())" \
+    && sql "insert into booking_request (id, room_id, community_id, requested_by, event_id, reason, first_date, last_date, start_time, end_time, status, version, created_at) values ('$seed_request', '$seed_room', '$seed_community', '$seed_user', null, 'Motivo ficticio', current_date + 10, current_date + 10, '18:00', '19:00', 'APPROVED', 0, now())" \
+    && sql "insert into event (id, community_id, type, title, event_date, start_time, end_time, room_id, booking_request_id, created_by, created_at) values ('$seed_word_event', '$seed_community', 'WORD', 'Palabra', current_date + 10, '18:00', '19:00', '$seed_room', '$seed_request', '$seed_user', now())" \
+    && sql "insert into event (id, community_id, type, title, event_date, created_by, created_at) values ('$seed_eucharist_event', '$seed_community', 'EUCHARIST', 'Eucaristía ficticia', current_date + 12, '$seed_user', now())" \
+    && sql "insert into event_participant (event_id, community_id) values ('$seed_eucharist_event', '$seed_community')" \
+    && sql "insert into venue (id, kind, name, active, version, created_at) values ('$seed_hotel_venue', 'HOTEL', 'Hotel ficticio', true, 0, now())" \
+    && sql "insert into venue_booking (id, venue_id, community_id, event_id, first_date, last_date, status, version, created_at) values ('$seed_hotel_booking', '$seed_hotel_venue', '$seed_community', '$seed_hotel_event', current_date + 20, current_date + 21, 'CONFIRMED', 0, now())" \
+    && sql "insert into event (id, community_id, type, title, event_date, end_date, venue_id, venue_kind, venue_booking_id, created_by, created_at) values ('$seed_hotel_event', '$seed_community', 'CONVIVENCE', 'Convivencia ficticia', current_date + 20, current_date + 21, '$seed_hotel_venue', 'HOTEL', '$seed_hotel_booking', '$seed_user', now())"
 }
 
 stack_is_up() {
@@ -202,6 +249,32 @@ apply_new_image_switches_and_records_previous() {
 
 compatibility_shows_the_deployed_commit() {
   wait_for_revision "$probe_revision"
+}
+
+previous_release_starts_on_the_new_schema() {
+  run_update apply "$backend_previous_release" "$web_base" \
+    && [ "$(running_image backend)" = "$(image_id "$backend_previous_release")" ] \
+    && wait_for_revision "$previous_release_revision" \
+    && [ "$(sql "select count(*) from flyway_schema_history where version in ('11', '12') and success")" = "2" ]
+}
+
+previous_release_serves_the_rest() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$base_url/api/health")" = "200" ] \
+    && [ "$(api_status /api/rooms)" = "200" ] \
+    && [ "$(api_status "/api/events/$seed_word_event")" = "200" ]
+}
+
+previous_release_fails_only_on_the_new_event_types() {
+  [ "$(api_status "/api/events/$seed_eucharist_event")" = "500" ] \
+    && [ "$(api_status "/api/events/$seed_hotel_event")" = "500" ] \
+    && [ "$(api_status /api/rooms)" = "200" ]
+}
+
+new_release_returns_over_the_same_data() {
+  run_update apply "$backend_probe" "$web_base" \
+    && wait_for_revision "$probe_revision" \
+    && [ "$(api_status "/api/events/$seed_word_event")" = "200" ] \
+    && [ "$(sql "select count(*) from event_participant where event_id = '$seed_eucharist_event'")" = "1" ]
 }
 
 broken_migration_keeps_the_running_version() {
@@ -365,6 +438,7 @@ manual_apply_ignores_the_failed_record() {
 
 check "las imágenes de backend y web existen" build_images
 check "las imágenes derivadas de prueba se construyen" build_derived_images
+check "la imagen de la versión anterior se construye desde $previous_release_ref" build_previous_release_image
 check "el stack arranca sano con las imágenes locales" stack_is_up
 
 container_before="$(docker inspect -f '{{.Id}}' "$(compose ps -q backend)" 2>/dev/null)"
@@ -372,6 +446,11 @@ check "apply sin cambios sale con 0, no guarda previous y hace ping de éxito" a
 check "apply sin cambios no recrea el contenedor" apply_without_changes_keeps_the_running_container "$container_before"
 check "una imagen nueva queda en current.env y la anterior en previous.env como :previous" apply_new_image_switches_and_records_previous
 check "/api/compatibility muestra el commit desplegado" compatibility_shows_the_deployed_commit
+check "los datos sintéticos de agenda con Eucaristía, hotel y reserva se siembran" seed_agenda_data
+check "el backend anterior arranca sano sobre V11 y V12" previous_release_starts_on_the_new_schema
+check "el backend anterior sirve salones, salud y los eventos de siempre" previous_release_serves_the_rest
+check "con el backend anterior solo falla el detalle de los tipos nuevos" previous_release_fails_only_on_the_new_event_types
+check "la versión nueva vuelve a servir sobre los mismos datos" new_release_returns_over_the_same_data
 check "una migración rota deja la versión anterior atendiendo, sale con ≠ 0 y hace ping /fail" broken_migration_keeps_the_running_version
 check "una ejecución correcta posterior vuelve a verde" later_correct_run_is_green_again
 check "una imagen que migra pero no llega a healthy vuelve sola a previous.env" unhealthy_image_rolls_back_by_itself

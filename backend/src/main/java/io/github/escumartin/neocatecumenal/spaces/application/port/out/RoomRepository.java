@@ -3,6 +3,7 @@ package io.github.escumartin.neocatecumenal.spaces.application.port.out;
 import io.github.escumartin.neocatecumenal.spaces.domain.Room;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomId;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomName;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,6 +14,8 @@ public interface RoomRepository {
     Optional<Room> findByIdForUpdate(RoomId id);
 
     Optional<Room> findByIdForShare(RoomId id);
+
+    List<Room> findAllById(Collection<RoomId> ids);
 
     List<Room> findAllActive();
 

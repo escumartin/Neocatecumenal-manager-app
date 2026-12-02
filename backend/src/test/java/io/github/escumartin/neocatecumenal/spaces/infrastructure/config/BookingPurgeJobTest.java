@@ -8,6 +8,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.github.escumartin.neocatecumenal.spaces.application.port.in.PurgeExpiredBookings;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.PurgeExpiredVenueBookings;
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -38,11 +39,11 @@ class BookingPurgeJobTest {
 
     @Test
     void aSuccessfulRunPurgesOnceAndLogsNoError() {
-        int[] runs = {0};
+        int[] runs = {0, 0};
 
-        new BookingPurgeJob(() -> runs[0]++).purgeExpired();
+        new BookingPurgeJob(() -> runs[0]++, () -> runs[1]++).purgeExpired();
 
-        assertThat(runs[0]).isEqualTo(1);
+        assertThat(runs).containsExactly(1, 1);
         assertThat(appender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
     }
 
@@ -52,11 +53,38 @@ class BookingPurgeJobTest {
             throw new IllegalStateException("database unavailable");
         };
 
-        assertThatCode(() -> new BookingPurgeJob(failing).purgeExpired()).doesNotThrowAnyException();
+        assertThatCode(() -> new BookingPurgeJob(failing, () -> { }).purgeExpired()).doesNotThrowAnyException();
 
         assertThat(appender.list).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.ERROR);
             assertThat(event.getFormattedMessage()).isEqualTo("Fallo al purgar solicitudes de salón caducadas");
+            assertThat(event.getThrowableProxy().getMessage()).isEqualTo("database unavailable");
+        });
+    }
+
+    @Test
+    void aFailingRoomPurgeStillPurgesTheVenueBookings() {
+        int[] venueRuns = {0};
+        PurgeExpiredBookings failing = () -> {
+            throw new IllegalStateException("database unavailable");
+        };
+
+        new BookingPurgeJob(failing, () -> venueRuns[0]++).purgeExpired();
+
+        assertThat(venueRuns[0]).isEqualTo(1);
+    }
+
+    @Test
+    void aFailingVenuePurgeIsLoggedWithItsCauseAndDoesNotEscape() {
+        PurgeExpiredVenueBookings failing = () -> {
+            throw new IllegalStateException("database unavailable");
+        };
+
+        assertThatCode(() -> new BookingPurgeJob(() -> { }, failing).purgeExpired()).doesNotThrowAnyException();
+
+        assertThat(appender.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage()).isEqualTo("Fallo al purgar reservas de lugares caducadas");
             assertThat(event.getThrowableProxy().getMessage()).isEqualTo("database unavailable");
         });
     }

@@ -1,13 +1,17 @@
 import { useRouter } from 'expo-router';
-import { CreateEventScreen } from '@/screens/events/create-event';
+import { EventFormScreen } from '@/screens/events/event-form';
 
 export default function CreateEventRoute() {
   const router = useRouter();
   return (
-    <CreateEventScreen
-      onCreated={(event) => {
+    <EventFormScreen
+      onSaved={(event) => {
         router.dismiss();
         router.push(`/agenda/${event.id}`);
+      }}
+      onOpenEvent={(eventId) => {
+        router.dismiss();
+        router.push(`/agenda/${eventId}`);
       }}
     />
   );

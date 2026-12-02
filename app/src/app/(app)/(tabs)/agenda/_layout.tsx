@@ -8,7 +8,9 @@ export default function AgendaLayout() {
   return (
     <Stack screenOptions={tabStackOptions}>
       <Stack.Screen name="index" options={{ title: navigationText.tabs.agenda }} />
-      <Stack.Screen name="[eventId]" options={{ ...detailStackOptions, title: navigationText.event }} />
+      <Stack.Screen name="ocupacion" options={{ ...detailStackOptions, title: navigationText.roomOccupancy }} />
+      <Stack.Screen name="[eventId]/index" options={{ ...detailStackOptions, title: navigationText.event }} />
+      <Stack.Screen name="[eventId]/editar" options={formSheetOptions(navigationText.editEvent)} />
       <Stack.Screen name="nuevo" options={formSheetOptions(navigationText.newEvent)} />
     </Stack>
   );

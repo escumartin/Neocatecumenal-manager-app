@@ -34,6 +34,9 @@ class BookingEntity {
     @Column(nullable = false, length = 16)
     BookingStatus status;
 
+    @Column(name = "event_id")
+    UUID eventId;
+
     protected BookingEntity() {
     }
 }

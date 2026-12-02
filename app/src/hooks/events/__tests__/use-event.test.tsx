@@ -13,12 +13,18 @@ const event = {
   endTime: '20:00',
   bookingRequestId: '6f1c1f1e-0000-4000-8000-000000000041',
   bookingStatus: 'PENDING' as const,
+  participantCommunityIds: ['6f1c1f1e-0000-4000-8000-000000000011'],
+  version: 0,
+  canManage: true,
 };
 
 function fakeApi(overrides: Partial<EventsApi> = {}): EventsApi {
   return {
     create: jest.fn(),
     get: jest.fn().mockResolvedValue({ ok: true, event }),
+    list: jest.fn(),
+    update: jest.fn(),
+    remove: jest.fn(),
     ...overrides,
   };
 }

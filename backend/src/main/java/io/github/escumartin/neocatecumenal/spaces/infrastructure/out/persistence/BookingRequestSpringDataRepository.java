@@ -34,6 +34,19 @@ interface BookingRequestSpringDataRepository extends JpaRepository<BookingReques
             @Param("end") LocalTime end);
 
     @Query("""
+            select b from BookingRequestEntity r join r.bookings b
+            where b.roomId = :roomId and b.bookingDate in :dates and b.status in :statuses
+              and b.startTime < :end and b.endTime > :start
+              and (r.eventId is null or r.eventId <> :excludedEventId)
+              and (b.eventId is null or b.eventId <> :excludedEventId)
+            order by b.bookingDate, b.startTime
+            """)
+    List<BookingEntity> findOverlappingExcluding(@Param("roomId") UUID roomId,
+            @Param("dates") Collection<LocalDate> dates, @Param("statuses") Collection<BookingStatus> statuses,
+            @Param("start") LocalTime start, @Param("end") LocalTime end,
+            @Param("excludedEventId") UUID excludedEventId);
+
+    @Query("""
             select new io.github.escumartin.neocatecumenal.spaces.infrastructure.out.persistence.OccupancyRow(
                 b.startTime, b.endTime, b.status, r.communityId)
             from BookingRequestEntity r join r.bookings b

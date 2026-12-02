@@ -11,7 +11,12 @@ import io.github.escumartin.neocatecumenal.agenda.application.port.out.EventRepo
 import io.github.escumartin.neocatecumenal.agenda.domain.Actor;
 import io.github.escumartin.neocatecumenal.agenda.domain.ActorRole;
 import io.github.escumartin.neocatecumenal.agenda.domain.CommunityId;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventBookingRef;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventPlace;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventSchedule;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventTitle;
+import io.github.escumartin.neocatecumenal.agenda.domain.Readings;
+import io.github.escumartin.neocatecumenal.agenda.domain.WordContent;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventType;
 import io.github.escumartin.neocatecumenal.agenda.domain.RoomId;
 import io.github.escumartin.neocatecumenal.agenda.domain.RoomInactive;
@@ -55,7 +60,8 @@ class EventCreationAtomicityIT {
     private JdbcTemplate jdbc;
 
     private final Actor moderator = new Actor(new UserId(UUID.randomUUID()), ActorRole.MODERATOR, COMMUNITY);
-    private final LocalDate tomorrow = LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(1);
+    private final LocalDate tomorrow = LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(8)
+            .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY));
 
     private RoomId room;
 
@@ -70,8 +76,9 @@ class EventCreationAtomicityIT {
     }
 
     private EventDetails create(RoomId roomId, TimeSlot slot) {
-        return createEvent.create(moderator, null, EventType.WORD, new EventTitle("Opening word"), tomorrow, slot,
-                roomId);
+        return createEvent.create(moderator, null, EventType.WORD, new EventTitle("Palabra"),
+                new EventSchedule.SingleDay(tomorrow, slot), new EventPlace.RoomPlace(roomId),
+                new WordContent(new Readings("Psalm 1"), null));
     }
 
     private int count(String table) {
@@ -88,9 +95,9 @@ class EventCreationAtomicityIT {
         assertThat(jdbc.queryForObject("select event_id from booking_request", UUID.class))
                 .isEqualTo(created.event().id().value());
         assertThat(jdbc.queryForObject("select booking_request_id from event", UUID.class))
-                .isEqualTo(created.event().bookingRequestId().value());
+                .isEqualTo(((EventBookingRef.RoomBookingRef) created.event().booking().orElseThrow()).bookingRequestId().value());
         assertThat(jdbc.queryForObject("select reason from booking_request", String.class))
-                .isEqualTo("Opening word");
+                .isEqualTo("Palabra");
     }
 
     @Test
@@ -129,6 +136,17 @@ class EventCreationAtomicityIT {
 
         assertThatThrownBy(() -> create(room, SLOT))
                 .isInstanceOf(IllegalStateException.class);
+
+        assertThat(count("event")).isZero();
+        assertThat(count("booking_request")).isZero();
+        assertThat(count("booking")).isZero();
+    }
+
+    @Test
+    void aRoomOccupiedRaisedWhileSavingTheEventRollsBackTheBookingRequest() {
+        doThrow(new RoomOccupied(java.util.List.of())).when(events).save(any());
+
+        assertThatThrownBy(() -> create(room, SLOT)).isInstanceOf(RoomOccupied.class);
 
         assertThat(count("event")).isZero();
         assertThat(count("booking_request")).isZero();

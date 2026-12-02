@@ -37,6 +37,7 @@ final class BookingRequestPersistenceMapper {
     }
 
     static void copyChanges(BookingRequest request, BookingRequestEntity entity) {
+        entity.communityId = request.communityId().value();
         entity.reason = request.reason().value();
         entity.rejectionReason = request.rejectionReason().map(RejectionReason::value).orElse(null);
         entity.status = request.status();
@@ -68,6 +69,7 @@ final class BookingRequestPersistenceMapper {
         entity.startTime = booking.slot().start();
         entity.endTime = booking.slot().end();
         entity.status = booking.status();
+        entity.eventId = booking.eventId() == null ? null : booking.eventId().value();
         return entity;
     }
 
@@ -83,7 +85,8 @@ final class BookingRequestPersistenceMapper {
 
     private static Booking toDomain(BookingEntity entity) {
         return new Booking(new BookingId(entity.id), entity.bookingDate,
-                new TimeSlot(entity.startTime, entity.endTime), entity.status);
+                new TimeSlot(entity.startTime, entity.endTime), entity.status,
+                entity.eventId == null ? null : new EventId(entity.eventId));
     }
 
     private static StatusChange toDomain(BookingStatusChangeEntity entity) {

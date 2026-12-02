@@ -112,8 +112,9 @@ class EventCreationRaceIT {
     }
 
     private String eventJson(String start, String end) {
-        String tomorrow = LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(1).toString();
-        return "{\"type\":\"WORD\",\"title\":\"Opening word\",\"roomId\":\"" + roomId + "\",\"date\":\"" + tomorrow
+        String tomorrow = LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(8)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY)).toString();
+        return "{\"type\":\"WORD\",\"title\":\"Palabra\",\"readings\":\"Psalm 1\",\"roomId\":\"" + roomId + "\",\"date\":\"" + tomorrow
                 + "\",\"startTime\":\"" + start + "\",\"endTime\":\"" + end + "\"}";
     }
 

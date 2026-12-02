@@ -5,6 +5,9 @@ import static org.mockito.Mockito.mock;
 
 import io.github.escumartin.neocatecumenal.ClockConfig;
 import io.github.escumartin.neocatecumenal.spaces.application.port.out.BookingCounter;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.VenueBookingCounter;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.VenueBookingRepository;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.VenueRepository;
 import io.github.escumartin.neocatecumenal.spaces.application.port.out.BookingRequestRepository;
 import io.github.escumartin.neocatecumenal.spaces.application.port.out.CommunityLock;
 import io.github.escumartin.neocatecumenal.spaces.application.port.out.RoomOccupancyQuery;
@@ -26,7 +29,10 @@ class SpacesClockWiringTest {
                     .withBean(RoomOccupancyQuery.class, () -> mock(RoomOccupancyQuery.class))
                     .withBean(BookingCounter.class, () -> mock(BookingCounter.class))
                     .withBean(BookingRequestRepository.class, () -> mock(BookingRequestRepository.class))
-                    .withBean(CommunityLock.class, () -> mock(CommunityLock.class));
+                    .withBean(CommunityLock.class, () -> mock(CommunityLock.class))
+                    .withBean(VenueRepository.class, () -> mock(VenueRepository.class))
+                    .withBean(VenueBookingRepository.class, () -> mock(VenueBookingRepository.class))
+                    .withBean(VenueBookingCounter.class, () -> mock(VenueBookingCounter.class));
 
     @Test
     void contextKeepsASingleClockBean() {

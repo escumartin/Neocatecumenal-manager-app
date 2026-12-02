@@ -245,6 +245,11 @@ class RoomServicesTest {
         }
 
         @Override
+        public List<Room> findAllById(java.util.Collection<RoomId> ids) {
+            return ids.stream().map(stored::get).filter(java.util.Objects::nonNull).map(InMemoryRooms::copy).toList();
+        }
+
+        @Override
         public List<Room> findAllActive() {
             return stored.values().stream().filter(Room::active).map(InMemoryRooms::copy).toList();
         }

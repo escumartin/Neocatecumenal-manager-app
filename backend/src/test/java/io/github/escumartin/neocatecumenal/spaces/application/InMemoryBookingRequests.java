@@ -7,6 +7,7 @@ import io.github.escumartin.neocatecumenal.spaces.domain.BookingRequestId;
 import io.github.escumartin.neocatecumenal.spaces.domain.BookingRequestStatus;
 import io.github.escumartin.neocatecumenal.spaces.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.spaces.domain.Conflict;
+import io.github.escumartin.neocatecumenal.spaces.domain.EventId;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomId;
 import io.github.escumartin.neocatecumenal.spaces.domain.StatusChange;
 import io.github.escumartin.neocatecumenal.spaces.domain.TimeSlot;
@@ -36,15 +37,25 @@ final class InMemoryBookingRequests implements BookingRequestRepository {
     }
 
     @Override
-    public List<Conflict> findConflicts(RoomId roomId, Collection<LocalDate> dates, TimeSlot slot) {
+    public List<Conflict> findConflicts(RoomId roomId, Collection<LocalDate> dates, TimeSlot slot,
+            Optional<EventId> excludedEventId) {
         return stored.values().stream()
                 .filter(request -> request.roomId().equals(roomId))
+                .filter(request -> excludedEventId.map(excluded -> request.eventId().filter(excluded::equals).isEmpty())
+                        .orElse(true))
                 .flatMap(request -> request.bookings().stream())
+                .filter(booking -> excludedEventId.map(excluded -> !excluded.equals(booking.eventId())).orElse(true))
                 .filter(booking -> booking.status().active())
                 .filter(booking -> dates.contains(booking.date()))
                 .filter(booking -> booking.slot().overlaps(slot))
                 .map(booking -> new Conflict(booking.date(), booking.slot()))
                 .sorted(Comparator.comparing(Conflict::date).thenComparing(conflict -> conflict.slot().start()))
+                .toList();
+    }
+
+    @Override
+    public List<BookingRequest> findAllById(Collection<BookingRequestId> ids) {
+        return ids.stream().map(stored::get).filter(java.util.Objects::nonNull).map(InMemoryBookingRequests::copy)
                 .toList();
     }
 

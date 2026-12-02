@@ -52,6 +52,11 @@ Qué hace cada orden, sus disparos y salidas: [operations.md § 5](../specs/004-
 - Arreglo: publicar un commit nuevo que cambie `production`; la comprobación `deploy` vuelve a verde con la primera ejecución correcta.
 - Vuelta atrás a mano: `neocat-update apply neocatecumenal-backend:previous neocatecumenal-web:previous` (`apply` ignora `failed.env`).
 - Las migraciones deben ser compatibles con la versión anterior (R5); si no lo son, la vuelta atrás exige restaurar la copia.
+- Versión 1.1.0 (agenda de eventos): orden en § 9 ([R13](../specs/007-agenda-eventos/research.md#r13-contrato-evolución-en-el-sitio-y-versión-mínima-de-la-app)). Con el mínimo subido, las apps 1.0.0 muestran la pantalla de actualización y los usuarios móviles quedan bloqueados hasta actualizar.
+- Vuelta atrás desde 1.1.0 al backend con contrato 0.6.0: arranca y sirve lo demás sobre las migraciones `V11` y `V12`. Es una excepción asumida a la regla 11 ([R16](../specs/007-agenda-eventos/research.md#r16-regla-11-vuelta-atrás-al-backend-060)) con estas degradaciones hasta volver a la versión nueva:
+  - `GET /api/events/{id}` de una Eucaristía, un Paso o un evento con lugar responde `500`;
+  - con `MINIMUM_APP_VERSION=1.1.0` la app 1.1.0 llama a `GET /api/events`, `PUT` y `DELETE /api/events/{id}` y `/api/venues`, que el backend anterior no tiene;
+  - su guardia de borrado de comunidad no cuenta `event_participant` ni `venue_booking`: no borrar comunidades durante la vuelta atrás.
 
 ## 6. Restauración
 
@@ -80,6 +85,7 @@ Comprobaciones, periodos y quién hace ping: [operations.md § 7](../specs/004-d
 - Build: workflow `Mobile build` (`workflow_dispatch`, plataforma y envío a tiendas opcional); usa el secreto `EXPO_TOKEN`. `EXPO_PUBLIC_API_URL` no viene de variables del repo: la toma del bloque `env` del perfil en `app/eas.json`, que hoy lleva un marcador (T068); sustituirlo por la URL real de Funnel antes de la primera build de producción.
 - Cambio solo de JavaScript: workflow `Mobile update`, canal `production`, con mensaje; llega al móvil en menos de 1 h. Solo funciona con `updates.url` real en `app/app.json`, que escribe `eas init`; con el marcador actual falla.
 - Cambio de contrato incompatible: subir `MINIMUM_APP_VERSION` en `.env` y desplegar; las apps por debajo muestran la pantalla de actualización. Si el contrato solo crece de forma aditiva, no hace falta (R11).
+- Versión 1.1.0: el contrato de eventos rompe a la app 1.0.0 ([R13](../specs/007-agenda-eventos/research.md#r13-contrato-evolución-en-el-sitio-y-versión-mínima-de-la-app)). Orden: 1) publicar las builds 1.1.0 en las tiendas con `Mobile build`; 2) comprobar que están disponibles para los usuarios; 3) fijar `MINIMUM_APP_VERSION=1.1.0` en el `.env` del servidor; 4) solo entonces mover `production`, que dispara el despliegue. Desplegar antes de que las builds estén disponibles, o sin el `.env` editado, deja a los usuarios móviles sin la build nueva solo con la pantalla de actualización.
 
 ## 10. Cuenta de revisor de las tiendas
 

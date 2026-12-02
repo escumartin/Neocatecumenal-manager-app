@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-public record Booking(BookingId id, LocalDate date, TimeSlot slot, BookingStatus status) {
+public record Booking(BookingId id, LocalDate date, TimeSlot slot, BookingStatus status, EventId eventId) {
 
     public Booking {
         Objects.requireNonNull(id);
@@ -13,8 +13,12 @@ public record Booking(BookingId id, LocalDate date, TimeSlot slot, BookingStatus
         Objects.requireNonNull(status);
     }
 
+    public Booking(BookingId id, LocalDate date, TimeSlot slot, BookingStatus status) {
+        this(id, date, slot, status, null);
+    }
+
     public Booking withStatus(BookingStatus newStatus) {
-        return new Booking(id, date, slot, newStatus);
+        return new Booking(id, date, slot, newStatus, eventId);
     }
 
     public boolean hasStarted(LocalDateTime now) {

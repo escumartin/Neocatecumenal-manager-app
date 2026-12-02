@@ -6,18 +6,8 @@ final class FreeText {
     }
 
     static void requireClean(String value, String field) {
-        int index = 0;
-        while (index < value.length()) {
-            int codePoint = value.codePointAt(index);
-            if (isForbidden(codePoint)) {
-                throw new CommunityFieldInvalid(field, "INVALID_FORMAT");
-            }
-            index += Character.charCount(codePoint);
+        if (io.github.escumartin.neocatecumenal.FreeText.hasForbiddenCharacter(value)) {
+            throw new CommunityFieldInvalid(field, "INVALID_FORMAT");
         }
-    }
-
-    private static boolean isForbidden(int codePoint) {
-        int type = Character.getType(codePoint);
-        return type == Character.CONTROL || type == Character.FORMAT || type == Character.SURROGATE;
     }
 }

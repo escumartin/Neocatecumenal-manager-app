@@ -1,21 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { eventsApi } from '@/lib/api';
 import type { CreateEventInput, EventResult, EventsApi } from '@/lib/api/events-api';
 
 export function useCreateEvent(api: EventsApi = eventsApi) {
-  const [submitting, setSubmitting] = useState(false);
+  const { pending, run } = useSingleFlight();
 
   const create = useCallback(
-    async (input: CreateEventInput): Promise<EventResult> => {
-      setSubmitting(true);
-      try {
-        return await api.create(input);
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [api],
+    (input: CreateEventInput): Promise<EventResult | null> => run(() => api.create(input)),
+    [api, run],
   );
 
-  return { submitting, create };
+  return { submitting: pending, create };
 }

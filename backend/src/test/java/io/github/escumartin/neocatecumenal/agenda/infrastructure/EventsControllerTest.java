@@ -119,17 +119,25 @@ class EventsControllerTest {
     }
 
     private static String tomorrow() {
-        return LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(1).toString();
+        return LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(8)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY)).toString();
+    }
+
+    private static String sunday() {
+        return LocalDate.parse(tomorrow()).plusDays(6).toString();
     }
 
     private String eventJson(String type, String title, String room, String communityId, String start, String end) {
         String community = communityId == null ? "" : ",\"communityId\":\"" + communityId + "\"";
+        boolean word = type.equals("WORD");
+        String content = word ? ",\"readings\":\"Psalm 1\"" : ",\"body\":\"Bring food\",\"price\":\"15.00\"";
         return "{\"type\":\"" + type + "\",\"title\":\"" + title + "\",\"roomId\":\"" + room + "\",\"date\":\""
-                + tomorrow() + "\",\"startTime\":\"" + start + "\",\"endTime\":\"" + end + "\"" + community + "}";
+                + (word ? tomorrow() : sunday()) + "\",\"startTime\":\"" + start + "\",\"endTime\":\"" + end
+                + "\"" + content + community + "}";
     }
 
     private String defaultEvent(String communityId) {
-        return eventJson("WORD", "Opening word", roomId, communityId, "18:00", "20:00");
+        return eventJson("WORD", "Palabra", roomId, communityId, "18:00", "20:00");
     }
 
     private String createEvent(String bearer, String communityId) throws Exception {
@@ -148,7 +156,7 @@ class EventsControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, startsWith("/api/events/")))
                 .andExpect(jsonPath("$.type").value("WORD"))
-                .andExpect(jsonPath("$.title").value("Opening word"))
+                .andExpect(jsonPath("$.title").value("Palabra"))
                 .andExpect(jsonPath("$.communityId").value(communityA.id().value().toString()))
                 .andExpect(jsonPath("$.roomId").value(roomId))
                 .andExpect(jsonPath("$.date").value(tomorrow()))
@@ -216,7 +224,7 @@ class EventsControllerTest {
     @Test
     void anUnsupportedTypeIsInvalidFormat() throws Exception {
         mockMvc.perform(asJson(post("/api/events"), moderatorA,
-                eventJson("PARTY", "Opening word", roomId, null, "18:00", "20:00")))
+                eventJson("PARTY", "Palabra", roomId, null, "18:00", "20:00")))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"));
         assertThat(count("event")).isZero();
@@ -256,7 +264,7 @@ class EventsControllerTest {
     @Test
     void anEndNotAfterTheStartIsRejected() throws Exception {
         mockMvc.perform(asJson(post("/api/events"), moderatorA,
-                eventJson("WORD", "Opening word", roomId, null, "20:00", "18:00")))
+                eventJson("WORD", "Palabra", roomId, null, "20:00", "18:00")))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errors[0].field").value("endTime"))
                 .andExpect(jsonPath("$.errors[0].code").value("END_NOT_AFTER_START"));
@@ -264,10 +272,11 @@ class EventsControllerTest {
 
     @Test
     void aStartInThePastIsRejected() throws Exception {
-        String yesterday = LocalDate.now(ZoneId.of("Europe/Madrid")).minusDays(1).toString();
+        String pastMonday = LocalDate.now(ZoneId.of("Europe/Madrid"))
+                .with(java.time.temporal.TemporalAdjusters.previous(java.time.DayOfWeek.MONDAY)).toString();
         mockMvc.perform(asJson(post("/api/events"), moderatorA,
-                "{\"type\":\"WORD\",\"title\":\"Opening word\",\"roomId\":\"" + roomId + "\",\"date\":\""
-                        + yesterday + "\",\"startTime\":\"18:00\",\"endTime\":\"20:00\"}"))
+                "{\"type\":\"WORD\",\"title\":\"Palabra\",\"roomId\":\"" + roomId + "\",\"date\":\""
+                        + pastMonday + "\",\"startTime\":\"18:00\",\"endTime\":\"20:00\",\"readings\":\"Psalm 1\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errors[0].code").value("START_NOT_IN_FUTURE"));
         assertThat(count("event")).isZero();
@@ -278,7 +287,7 @@ class EventsControllerTest {
         createEvent(moderatorA, null);
 
         mockMvc.perform(asJson(post("/api/events"), moderatorB,
-                eventJson("WORD", "Second word", roomId, null, "19:00", "21:00")))
+                eventJson("WORD", "Penitencial", roomId, null, "19:00", "21:00")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ROOM_OCCUPIED"))
                 .andExpect(jsonPath("$.conflicts", hasSize(1)))
@@ -304,7 +313,7 @@ class EventsControllerTest {
     @Test
     void anUnknownRoomIsNotFound() throws Exception {
         mockMvc.perform(asJson(post("/api/events"), moderatorA,
-                eventJson("WORD", "Opening word", UUID.randomUUID().toString(), null, "18:00", "20:00")))
+                eventJson("WORD", "Palabra", UUID.randomUUID().toString(), null, "18:00", "20:00")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
         assertThat(count("event")).isZero();
@@ -323,7 +332,7 @@ class EventsControllerTest {
         mockMvc.perform(get("/api/events/" + id).header(HttpHeaders.AUTHORIZATION, moderatorA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
-                .andExpect(jsonPath("$.title").value("Opening word"))
+                .andExpect(jsonPath("$.title").value("Palabra"))
                 .andExpect(jsonPath("$.bookingStatus").value("PENDING"));
     }
 
@@ -361,14 +370,5 @@ class EventsControllerTest {
         mockMvc.perform(get("/api/events/" + UUID.randomUUID()).header(HttpHeaders.AUTHORIZATION, administrator))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
-    }
-
-    @Test
-    void anEventWhoseBookingRequestWasPurgedIsNotFound() throws Exception {
-        String id = createEvent(moderatorA, null);
-        jdbc.execute("truncate booking_status_change, booking, booking_request cascade");
-
-        mockMvc.perform(get("/api/events/" + id).header(HttpHeaders.AUTHORIZATION, moderatorA))
-                .andExpect(status().isNotFound());
     }
 }

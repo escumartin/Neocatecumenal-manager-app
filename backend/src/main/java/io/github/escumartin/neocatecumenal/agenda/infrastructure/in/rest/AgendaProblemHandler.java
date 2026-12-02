@@ -1,11 +1,20 @@
 package io.github.escumartin.neocatecumenal.agenda.infrastructure.in.rest;
 
+import io.github.escumartin.neocatecumenal.ValidationErrors;
 import io.github.escumartin.neocatecumenal.agenda.domain.AgendaFieldInvalid;
 import io.github.escumartin.neocatecumenal.agenda.domain.AgendaForbidden;
+import io.github.escumartin.neocatecumenal.agenda.domain.ConcurrentModification;
+import io.github.escumartin.neocatecumenal.agenda.domain.ConvivenceMonthTaken;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventAlreadyStarted;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventNotFound;
+import io.github.escumartin.neocatecumenal.agenda.domain.SeriesScheduleLocked;
+import io.github.escumartin.neocatecumenal.agenda.domain.VenueInactive;
+import io.github.escumartin.neocatecumenal.agenda.domain.VenueNotFound;
+import io.github.escumartin.neocatecumenal.agenda.domain.VenueOccupied;
 import io.github.escumartin.neocatecumenal.agenda.domain.RoomInactive;
 import io.github.escumartin.neocatecumenal.agenda.domain.RoomNotFound;
 import io.github.escumartin.neocatecumenal.agenda.domain.RoomOccupied;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -18,6 +27,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -26,6 +36,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class AgendaProblemHandler {
 
     private static final Logger log = LoggerFactory.getLogger(AgendaProblemHandler.class);
+    private static final Map<String, String> PATTERN_CODES = Map.of("price", "PRICE_INVALID");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     @ExceptionHandler(RoomInactive.class)
@@ -33,7 +44,44 @@ public class AgendaProblemHandler {
         return respond(exception, HttpStatus.CONFLICT, "El salón está dado de baja", "ROOM_INACTIVE");
     }
 
-    @ExceptionHandler({RoomNotFound.class, EventNotFound.class})
+    @ExceptionHandler(EventAlreadyStarted.class)
+    public ResponseEntity<Map<String, Object>> eventAlreadyStarted(Exception exception) {
+        return respond(exception, HttpStatus.CONFLICT, "El evento ya ha empezado", "EVENT_ALREADY_STARTED");
+    }
+
+    @ExceptionHandler(SeriesScheduleLocked.class)
+    public ResponseEntity<Map<String, Object>> seriesScheduleLocked(Exception exception) {
+        return respond(exception, HttpStatus.CONFLICT, "La fecha, la franja y el salón de una serie no se editan",
+                "SERIES_SCHEDULE_LOCKED");
+    }
+
+    @ExceptionHandler(VenueInactive.class)
+    public ResponseEntity<Map<String, Object>> venueInactive(Exception exception) {
+        return respond(exception, HttpStatus.CONFLICT, "El lugar está dado de baja", "VENUE_INACTIVE");
+    }
+
+    @ExceptionHandler(ConcurrentModification.class)
+    public ResponseEntity<Map<String, Object>> concurrentModification(Exception exception) {
+        return respond(exception, HttpStatus.CONFLICT, "El evento ha cambiado mientras se editaba",
+                "CONCURRENT_MODIFICATION");
+    }
+
+    @ExceptionHandler(ConvivenceMonthTaken.class)
+    public ResponseEntity<Map<String, Object>> convivenceMonthTaken(ConvivenceMonthTaken exception) {
+        Map<String, Object> body = body(HttpStatus.CONFLICT, "La comunidad ya tiene una Convivencia ese mes",
+                "CONVIVENCE_MONTH_TAKEN");
+        body.put("existingEventId", exception.existingEventId().value().toString());
+        return send(exception, HttpStatus.CONFLICT, "CONVIVENCE_MONTH_TAKEN", body);
+    }
+
+    @ExceptionHandler(VenueOccupied.class)
+    public ResponseEntity<Map<String, Object>> venueOccupied(VenueOccupied exception) {
+        Map<String, Object> body = body(HttpStatus.CONFLICT, "El lugar está ocupado", "VENUE_OCCUPIED");
+        body.put("occupiedDays", exception.dates().stream().map(LocalDate::toString).toList());
+        return send(exception, HttpStatus.CONFLICT, "VENUE_OCCUPIED", body);
+    }
+
+    @ExceptionHandler({RoomNotFound.class, VenueNotFound.class, EventNotFound.class})
     public ResponseEntity<Map<String, Object>> notFound(Exception exception) {
         return respond(exception, HttpStatus.NOT_FOUND, "Recurso no encontrado", "NOT_FOUND");
     }
@@ -55,6 +103,13 @@ public class AgendaProblemHandler {
         error.put("field", exception.field());
         error.put("code", exception.code());
         body.put("errors", List.of(error));
+        return send(exception, HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", body);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> invalidArguments(MethodArgumentNotValidException exception) {
+        Map<String, Object> body = body(HttpStatus.UNPROCESSABLE_ENTITY, "Datos no válidos", "VALIDATION_FAILED");
+        body.put("errors", ValidationErrors.of(exception, PATTERN_CODES));
         return send(exception, HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", body);
     }
 
