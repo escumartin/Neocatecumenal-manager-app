@@ -46,7 +46,7 @@ class AllowedOriginsProdIT {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("ALLOWED_ORIGINS", () -> ALLOWED_ORIGIN);
         registry.add("PRIVACY_NOTICE_VERSION", () -> "v1");
-        registry.add("MINIMUM_APP_VERSION", () -> "1.0.0");
+        registry.add("MINIMUM_APP_VERSION", () -> "1.1.0");
     }
 
     @Autowired

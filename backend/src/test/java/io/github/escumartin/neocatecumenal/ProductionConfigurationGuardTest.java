@@ -20,7 +20,7 @@ class ProductionConfigurationGuardTest {
         properties.put("identity.allowed-origins[0]", SECRET_LIKE_ORIGIN);
         properties.put("spring.datasource.url", "jdbc:postgresql://db.example.test/app");
         properties.put("identity.privacy-notice-version", "v1");
-        properties.put("service.minimum-app-version", "1.0.0");
+        properties.put("service.minimum-app-version", "1.1.0");
         return properties;
     }
 

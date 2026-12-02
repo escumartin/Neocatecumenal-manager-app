@@ -25,6 +25,10 @@ member_spouse_of_kept="00000000-0000-0000-0000-0000000000da"
 draw_one="00000000-0000-0000-0000-000000000d11"
 draw_two="00000000-0000-0000-0000-000000000d12"
 draw_three="00000000-0000-0000-0000-000000000d13"
+eucharist_event="00000000-0000-0000-0000-000000000523"
+hotel_event="00000000-0000-0000-0000-000000000524"
+hotel_venue="00000000-0000-0000-0000-000000000531"
+hotel_booking="00000000-0000-0000-0000-000000000541"
 legacy_member="00000000-0000-0000-0000-0000000000db"
 legacy_erasure="00000000-0000-0000-0000-000000000b11"
 
@@ -112,6 +116,20 @@ seed_spaces_and_agenda() {
   sql "insert into event (id, community_id, type, title, event_date, start_time, end_time, room_id, booking_request_id, created_by, created_at) values
          ('00000000-0000-0000-0000-000000000521', '$community_1', 'WORD', 'Evento ficticio', current_date + 10, '18:00', '19:00', '$room', '00000000-0000-0000-0000-000000000511', '$user_erased', now()),
          ('00000000-0000-0000-0000-000000000522', '$community_1', 'WORD', 'Evento ficticio', current_date + 11, '18:00', '19:00', '$room', '00000000-0000-0000-0000-000000000512', '$user_kept', now())" >/dev/null
+  seed_eucharist_and_hotel
+}
+
+seed_eucharist_and_hotel() {
+  sql "insert into event (id, community_id, type, title, event_date, created_by, created_at) values
+         ('$eucharist_event', '$community_1', 'EUCHARIST', 'Eucaristía ficticia', current_date + 12, '$user_erased', now())" >/dev/null
+  sql "insert into event_participant (event_id, community_id) values
+         ('$eucharist_event', '$community_1'), ('$eucharist_event', '$community_2')" >/dev/null
+  sql "insert into venue (id, kind, name, active, version, created_at) values
+         ('$hotel_venue', 'HOTEL', 'Hotel ficticio', true, 0, now())" >/dev/null
+  sql "insert into venue_booking (id, venue_id, community_id, event_id, first_date, last_date, status, version, created_at) values
+         ('$hotel_booking', '$hotel_venue', '$community_1', '$hotel_event', current_date + 20, current_date + 21, 'CONFIRMED', 0, now())" >/dev/null
+  sql "insert into event (id, community_id, type, title, event_date, end_date, venue_id, venue_kind, venue_booking_id, created_by, created_at) values
+         ('$hotel_event', '$community_1', 'CONVIVENCE', 'Convivencia ficticia', current_date + 20, current_date + 21, '$hotel_venue', 'HOTEL', '$hotel_booking', '$user_erased', now())" >/dev/null
 }
 
 erase_after_backup() {
@@ -142,7 +160,7 @@ database_exists() {
 
 report_lists_ids_and_actions() {
   grep -q "usuario $user_erased: borrado" "$report" \
-    && grep -q "usuario $user_erased: referencias anonimizadas: 3" "$report" \
+    && grep -q "usuario $user_erased: referencias anonimizadas: 5" "$report" \
     && grep -q "hermano $member_deleted: borrado" "$report" \
     && grep -q "hermano $member_withdrawn campo MOBILE: vaciado" "$report" \
     && grep -q "hermano $member_responsible: anonimizado" "$report" \
@@ -202,6 +220,19 @@ restored_database_anonymizes_spaces_and_agenda() {
     && [ "$(restored "select requested_by from booking_request where id = '00000000-0000-0000-0000-000000000512'" "$db")" = "$user_kept" ] \
     && [ "$(restored "select changed_by from booking_status_change where booking_request_id = '00000000-0000-0000-0000-000000000512'" "$db")" = "$user_kept" ] \
     && [ "$(restored "select created_by from event where id = '00000000-0000-0000-0000-000000000522'" "$db")" = "$user_kept" ]
+}
+
+restored_database_keeps_eucharist_and_hotel_booking() {
+  local db="$1"
+  [ "$(restored "select count(*) from event where id in ('$eucharist_event', '$hotel_event')" "$db")" = "2" ] \
+    && [ "$(restored "select count(*) from event_participant where event_id = '$eucharist_event'" "$db")" = "2" ] \
+    && [ "$(restored "select count(*) from venue where id = '$hotel_venue'" "$db")" = "1" ] \
+    && [ "$(restored "select count(*) from venue_booking where id = '$hotel_booking' and event_id = '$hotel_event'" "$db")" = "1" ] \
+    && [ "$(restored "select count(*) from event where id in ('$eucharist_event', '$hotel_event') and created_by is not null" "$db")" = "0" ]
+}
+
+erasures_script_needs_no_change_for_the_new_tables() {
+  ! grep -qE 'venue|event_participant' "$deploy/sql/apply-erasures.sql"
 }
 
 restored_database_has_no_sessions() {
@@ -294,6 +325,8 @@ check "el informe lista ids y acciones" report_lists_ids_and_actions
 check "el informe nunca muestra nombres ni contacto" report_has_no_names
 check "la base restaurada reaplica usuario, hermano con cascada, campo de contacto y anonimización" restored_database_has_the_erasures neocat_restore_one
 check "la base restaurada anonimiza creador de evento, solicitante y autor de cambios de reserva" restored_database_anonymizes_spaces_and_agenda neocat_restore_one
+check "la base restaurada conserva la Eucaristía con participantes, el hotel y su reserva, con el creador anonimizado" restored_database_keeps_eucharist_and_hotel_booking neocat_restore_one
+check "apply-erasures.sql no necesita cambios para las tablas nuevas de agenda y salones" erasures_script_needs_no_change_for_the_new_tables
 check "las filas anteriores a la copia no se reaplican" member_exists neocat_restore_one "$member_old_erasure"
 check "identity_session queda vacía en la base restaurada" restored_database_has_no_sessions neocat_restore_one
 check "las filas aplicadas se copian a la base restaurada" restored_database_keeps_the_applied_rows neocat_restore_one
@@ -307,6 +340,7 @@ check "la restauración desde la copia más reciente reaplica las mismas supresi
 check "la base restaurada quita matrimonio y rastro de repartos del hermano borrado y del anonimizado" restored_database_clears_marriages_and_used_draws neocat_restore_one
 check "la restauración desde la copia más reciente quita matrimonio y rastro de repartos" restored_database_clears_marriages_and_used_draws neocat_restore_two
 check "la restauración desde la copia más reciente anonimiza agenda y salones" restored_database_anonymizes_spaces_and_agenda neocat_restore_two
+check "la restauración desde la copia más reciente conserva la Eucaristía y la reserva del hotel" restored_database_keeps_eucharist_and_hotel_booking neocat_restore_two
 check "con el volumen de datos vacío, restaurar latest en la base de producción la deja en servicio" recovery_into_the_empty_production_database
 check "una copia anterior a V9 se restaura sin error y reaplica las supresiones de siempre" legacy_backup_restores_with_the_usual_erasures
 check "no quedan bases temporales" no_temporary_database_is_left

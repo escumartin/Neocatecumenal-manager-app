@@ -24,6 +24,11 @@ import io.github.escumartin.neocatecumenal.spaces.domain.RoomNotFound;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomOccupied;
 import io.github.escumartin.neocatecumenal.spaces.domain.SpacesFieldInvalid;
 import io.github.escumartin.neocatecumenal.spaces.domain.SpacesForbidden;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueHasActiveBookings;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueInactive;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueNameTaken;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueNotFound;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueOccupied;
 import io.github.escumartin.neocatecumenal.spaces.domain.TimeSlot;
 import io.github.escumartin.neocatecumenal.spaces.infrastructure.in.rest.SpacesProblemHandler;
 import io.github.escumartin.neocatecumenal.spaces.infrastructure.in.rest.ThrowingSpacesEndpoint;
@@ -78,6 +83,9 @@ class SpacesProblemHandlerTest {
                 Arguments.of(new RoomNameTaken(), 409, "ROOM_NAME_TAKEN"),
                 Arguments.of(new RoomInactive(), 409, "ROOM_INACTIVE"),
                 Arguments.of(new RoomNotFound(), 404, "NOT_FOUND"),
+                Arguments.of(new VenueNotFound(), 404, "NOT_FOUND"),
+                Arguments.of(new VenueInactive(), 409, "VENUE_INACTIVE"),
+                Arguments.of(new VenueNameTaken(), 409, "VENUE_NAME_TAKEN"),
                 Arguments.of(new BookingRequestNotFound(), 404, "NOT_FOUND"),
                 Arguments.of(new SpacesForbidden(), 403, "FORBIDDEN"),
                 Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"));
@@ -119,6 +127,38 @@ class SpacesProblemHandlerTest {
         mockMvc.perform(get("/probe"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.conflicts.length()").value(0));
+    }
+
+    @Test
+    void venueOccupiedCarriesTheOccupiedDays() throws Exception {
+        endpoint.failWith(new VenueOccupied(List.of(LocalDate.of(2030, 5, 18), LocalDate.of(2030, 5, 19))));
+
+        mockMvc.perform(get("/probe"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VENUE_OCCUPIED"))
+                .andExpect(jsonPath("$.occupiedDays.length()").value(2))
+                .andExpect(jsonPath("$.occupiedDays[0]").value("2030-05-18"))
+                .andExpect(jsonPath("$.occupiedDays[1]").value("2030-05-19"));
+    }
+
+    @Test
+    void venueOccupiedWithoutKnownDaysReturnsAnEmptyList() throws Exception {
+        endpoint.failWith(new VenueOccupied(List.of()));
+
+        mockMvc.perform(get("/probe"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.occupiedDays.length()").value(0));
+    }
+
+    @Test
+    void venueHasActiveBookingsCarriesTheCount() throws Exception {
+        endpoint.failWith(new VenueHasActiveBookings(3));
+
+        mockMvc.perform(get("/probe"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VENUE_HAS_ACTIVE_BOOKINGS"))
+                .andExpect(jsonPath("$.activeBookings").value(3));
     }
 
     @Test

@@ -12,6 +12,7 @@ import { createRoomsApi } from './rooms-api';
 import { createServiceApi } from './service-api';
 import { createSessionApi } from './session-api';
 import { createUsersApi } from './users-api';
+import { createVenuesApi } from './venues-api';
 
 export const apiClient = createApiClient({
   baseUrl: resolveApiUrl({
@@ -34,6 +35,7 @@ export const communitiesApi = createCommunitiesApi(apiClient);
 export const usersApi = createUsersApi(apiClient);
 
 export const roomsApi = createRoomsApi(apiClient);
+export const venuesApi = createVenuesApi(apiClient);
 
 export const bookingRequestsApi = createBookingRequestsApi(apiClient);
 

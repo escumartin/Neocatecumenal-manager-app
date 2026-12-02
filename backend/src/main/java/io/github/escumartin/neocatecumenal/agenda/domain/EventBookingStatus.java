@@ -4,5 +4,6 @@ public enum EventBookingStatus {
     PENDING,
     APPROVED,
     REJECTED,
-    CANCELLED
+    CANCELLED,
+    CONFIRMED
 }

@@ -167,6 +167,65 @@ class BookingRequestCancellationTest {
     }
 
     @Test
+    void cancellingFromAnOccurrenceCancelsItAndTheLaterOnesAndKeepsTheEarlierOnes() {
+        Booking first = booking(TODAY.plusDays(1), BookingStatus.APPROVED);
+        Booking second = booking(TODAY.plusDays(8), BookingStatus.APPROVED);
+        Booking third = booking(TODAY.plusDays(15), BookingStatus.APPROVED);
+        BookingRequest request = request(BookingRequestStatus.APPROVED, first, second, third);
+
+        request.cancelFromBookingOnBehalfOfEvent(moderator.userId(), second.id(), NOW, CANCELLED_AT);
+
+        assertThat(request.status()).isEqualTo(BookingRequestStatus.APPROVED);
+        assertThat(request.bookings()).extracting(Booking::status).containsExactly(BookingStatus.APPROVED,
+                BookingStatus.CANCELLED, BookingStatus.CANCELLED);
+        assertThat(request.history()).extracting(StatusChange::bookingId).containsExactly(null, second.id(),
+                third.id());
+    }
+
+    @Test
+    void cancellingFromTheFirstOccurrenceCancelsTheWholeRequest() {
+        Booking first = booking(TODAY.plusDays(1), BookingStatus.APPROVED);
+        Booking second = booking(TODAY.plusDays(8), BookingStatus.APPROVED);
+        BookingRequest request = request(BookingRequestStatus.APPROVED, first, second);
+
+        request.cancelFromBookingOnBehalfOfEvent(moderator.userId(), first.id(), NOW, CANCELLED_AT);
+
+        assertThat(request.status()).isEqualTo(BookingRequestStatus.CANCELLED);
+        assertThat(request.bookings()).extracting(Booking::status)
+                .containsOnly(BookingStatus.CANCELLED);
+    }
+
+    @Test
+    void cancellingFromAStartedOccurrenceSkipsTheStartedOnesAndCancelsTheLaterOnes() {
+        Booking started = booking(TODAY, BookingStatus.APPROVED);
+        Booking later = booking(TODAY.plusDays(8), BookingStatus.APPROVED);
+        BookingRequest request = request(BookingRequestStatus.APPROVED, started, later);
+        LocalDateTime afterStart = TODAY.atTime(18, 30);
+
+        request.cancelFromBookingOnBehalfOfEvent(moderator.userId(), started.id(), afterStart, CANCELLED_AT);
+
+        assertThat(request.bookings()).extracting(Booking::status)
+                .containsExactly(BookingStatus.APPROVED, BookingStatus.CANCELLED);
+    }
+
+    @Test
+    void cancellingFromAnOccurrenceWithNothingLeftToCancelFails() {
+        Booking started = booking(TODAY, BookingStatus.APPROVED);
+        BookingRequest request = request(BookingRequestStatus.APPROVED, started);
+
+        assertThatThrownBy(() -> request.cancelFromBookingOnBehalfOfEvent(moderator.userId(), started.id(),
+                TODAY.atTime(18, 30), CANCELLED_AT)).isInstanceOf(BookingAlreadyStarted.class);
+    }
+
+    @Test
+    void cancellingFromAnUnknownOccurrenceIsNotFound() {
+        BookingRequest request = approvedTomorrow();
+
+        assertThatThrownBy(() -> request.cancelFromBookingOnBehalfOfEvent(moderator.userId(),
+                new BookingId(UUID.randomUUID()), NOW, CANCELLED_AT)).isInstanceOf(BookingRequestNotFound.class);
+    }
+
+    @Test
     void cancellingASingleOccurrenceLeavesTheOthersAndTheRequestActive() {
         Booking first = booking(TODAY.plusDays(1), BookingStatus.APPROVED);
         Booking second = booking(TODAY.plusDays(8), BookingStatus.APPROVED);

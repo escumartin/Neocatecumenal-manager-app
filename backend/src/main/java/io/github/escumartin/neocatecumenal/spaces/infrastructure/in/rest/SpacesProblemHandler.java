@@ -12,6 +12,12 @@ import io.github.escumartin.neocatecumenal.spaces.domain.RoomNameTaken;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomConcurrentlyModified;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomNotFound;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomOccupied;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueHasActiveBookings;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueInactive;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueNameTaken;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueNotFound;
+import io.github.escumartin.neocatecumenal.spaces.domain.VenueOccupied;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -47,7 +53,7 @@ public class SpacesProblemHandler {
     }
 
     @ExceptionHandler(RoomConcurrentlyModified.class)
-    public ResponseEntity<Map<String, Object>> roomConcurrentlyModified(Exception exception) {
+    public ResponseEntity<Map<String, Object>> concurrentlyModified(Exception exception) {
         return respond(exception, HttpStatus.CONFLICT, "El salón ha cambiado mientras se editaba",
                 "CONCURRENT_MODIFICATION");
     }
@@ -80,7 +86,32 @@ public class SpacesProblemHandler {
         return send(exception, HttpStatus.CONFLICT, "ROOM_HAS_ACTIVE_BOOKINGS", body);
     }
 
-    @ExceptionHandler({RoomNotFound.class, BookingRequestNotFound.class})
+    @ExceptionHandler(VenueNameTaken.class)
+    public ResponseEntity<Map<String, Object>> venueNameTaken(Exception exception) {
+        return respond(exception, HttpStatus.CONFLICT, "El nombre del lugar ya existe", "VENUE_NAME_TAKEN");
+    }
+
+    @ExceptionHandler(VenueInactive.class)
+    public ResponseEntity<Map<String, Object>> venueInactive(Exception exception) {
+        return respond(exception, HttpStatus.CONFLICT, "El lugar está dado de baja", "VENUE_INACTIVE");
+    }
+
+    @ExceptionHandler(VenueHasActiveBookings.class)
+    public ResponseEntity<Map<String, Object>> venueHasActiveBookings(VenueHasActiveBookings exception) {
+        Map<String, Object> body = body(HttpStatus.CONFLICT, "El lugar tiene reservas activas",
+                "VENUE_HAS_ACTIVE_BOOKINGS");
+        body.put("activeBookings", exception.count());
+        return send(exception, HttpStatus.CONFLICT, "VENUE_HAS_ACTIVE_BOOKINGS", body);
+    }
+
+    @ExceptionHandler(VenueOccupied.class)
+    public ResponseEntity<Map<String, Object>> venueOccupied(VenueOccupied exception) {
+        Map<String, Object> body = body(HttpStatus.CONFLICT, "El lugar está ocupado", "VENUE_OCCUPIED");
+        body.put("occupiedDays", exception.dates().stream().map(LocalDate::toString).toList());
+        return send(exception, HttpStatus.CONFLICT, "VENUE_OCCUPIED", body);
+    }
+
+    @ExceptionHandler({RoomNotFound.class, VenueNotFound.class, BookingRequestNotFound.class})
     public ResponseEntity<Map<String, Object>> notFound(Exception exception) {
         return respond(exception, HttpStatus.NOT_FOUND, "Recurso no encontrado", "NOT_FOUND");
     }

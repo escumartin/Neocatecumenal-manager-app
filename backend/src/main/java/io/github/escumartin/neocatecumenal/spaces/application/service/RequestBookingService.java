@@ -65,7 +65,6 @@ public class RequestBookingService implements RequestBooking {
         List<Conflict> conflicts = requests.findConflicts(room.id(),
                 request.bookings().stream().map(Booking::date).toList(), slot);
         if (!conflicts.isEmpty()) {
-            log.atInfo().addKeyValue("conflicts", conflicts.size()).log("Solicitud de salón rechazada por ocupación");
             throw new RoomOccupied(conflicts);
         }
         BookingRequest saved = requests.save(request);

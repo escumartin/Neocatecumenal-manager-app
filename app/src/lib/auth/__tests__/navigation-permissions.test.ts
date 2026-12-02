@@ -1,8 +1,8 @@
 import { navigationFor } from '../navigation-permissions';
 
 describe('navigation permissions', () => {
-  it('shows the community and account tabs to a registered user', () => {
-    expect(navigationFor('REGISTERED').tabs).toEqual(['comunidad', 'cuenta']);
+  it('shows the agenda, community and account tabs to a registered user', () => {
+    expect(navigationFor('REGISTERED').tabs).toEqual(['agenda', 'comunidad', 'cuenta']);
   });
 
   it('shows only the account tab while the role is unknown', () => {
@@ -14,7 +14,7 @@ describe('navigation permissions', () => {
   });
 
   it('starts on the first visible tab', () => {
-    expect(navigationFor('REGISTERED').firstTab).toBe('comunidad');
+    expect(navigationFor('REGISTERED').firstTab).toBe('agenda');
     expect(navigationFor('MODERATOR').firstTab).toBe('agenda');
     expect(navigationFor(undefined).firstTab).toBe('cuenta');
   });

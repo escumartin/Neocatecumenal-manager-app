@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Neocatecumenal Manager API
-  version: 0.6.0
+  version: 0.7.0
 servers:
   - url: /
 security:
@@ -21,7 +21,9 @@ tags:
   - name: booking-requests
     description: Room booking requests and series
   - name: events
-    description: Minimal agenda, one-day events in a room
+    description: Agenda of a community; Eucharists are shared by their participating communities
+  - name: venues
+    description: Hotels and restaurants, booked by whole days and confirmed without approval
   - name: members
     description: Members of a community, their consented contact details and the link to an app user
   - name: my-member
@@ -1146,10 +1148,54 @@ paths:
         "409":
           $ref: "#/components/responses/BookingStateConflict"
   /api/events:
+    get:
+      tags: [events]
+      operationId: listUpcomingEvents
+      summary: >-
+        Upcoming events (not ended yet) of a community ordered by start, including the Eucharists it takes part in.
+        Registered users and moderators see their own community and may omit communityId; administrators must send it
+      parameters:
+        - name: communityId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Page of upcoming events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     post:
       tags: [events]
       operationId: createEvent
-      summary: Create a one-day event in a room; its booking request is created in the same operation or nothing is saved
+      summary: >-
+        Create an event of any type; a room creates its pending booking request, a hotel or restaurant its confirmed
+        booking, in the same operation or nothing is saved. A Word with recurrence creates one event per week
       requestBody:
         required: true
         content:
@@ -1158,7 +1204,7 @@ paths:
               $ref: "#/components/schemas/CreateEvent"
       responses:
         "201":
-          description: Event and its pending booking request registered
+          description: Event registered; for a weekly Word, the first occurrence
           headers:
             Location:
               schema:
@@ -1174,25 +1220,16 @@ paths:
         "404":
           $ref: "#/components/responses/BookingNotFound"
         "409":
-          description: ROOM_OCCUPIED with the conflicting dates, or ROOM_INACTIVE; neither the event nor the booking request is saved
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/RoomOccupiedProblem"
+          $ref: "#/components/responses/EventPlaceConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
   /api/events/{eventId}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
     get:
       tags: [events]
       operationId: getEvent
-      summary: Event with the status of its booking request (moderators only for their community)
-      parameters:
-        - name: eventId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+      summary: Event with its place and the status of its booking; 404 if the caller's community does not take part
       responses:
         "200":
           description: Event
@@ -1206,6 +1243,156 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/BookingNotFound"
+    put:
+      tags: [events]
+      operationId: updateEvent
+      summary: >-
+        Edit an event that has not started. Changing date, slot or place replaces its booking in the same operation;
+        changing only texts keeps it. With scope SERIES only title and readings change, on this and every later
+        occurrence of the weekly Word
+      parameters:
+        - $ref: "#/components/parameters/EditScope"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEvent"
+      responses:
+        "200":
+          description: Event after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/BookingNotFound"
+        "409":
+          $ref: "#/components/responses/EventPlaceConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags: [events]
+      operationId: deleteEvent
+      summary: >-
+        Delete an event for good and cancel its active booking that has not started. With scope SERIES every later
+        occurrence of the weekly Word is deleted and the started ones are kept
+      parameters:
+        - $ref: "#/components/parameters/EditScope"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/BookingNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/venues:
+    get:
+      tags: [venues]
+      operationId: listVenues
+      summary: Active hotels and restaurants
+      responses:
+        "200":
+          description: Active venues ordered by kind and name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Venue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [venues]
+      operationId: createVenue
+      summary: Create a hotel or restaurant (administrators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueInput"
+      responses:
+        "201":
+          description: Venue created and active
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Venue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/VenueStateConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/venues/{venueId}:
+    parameters:
+      - $ref: "#/components/parameters/VenueId"
+    put:
+      tags: [venues]
+      operationId: renameVenue
+      summary: Rename an active hotel or restaurant (administrators only); its kind never changes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueRename"
+      responses:
+        "200":
+          description: Venue renamed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Venue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/BookingNotFound"
+        "409":
+          $ref: "#/components/responses/VenueStateConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/venues/{venueId}/deactivation:
+    parameters:
+      - $ref: "#/components/parameters/VenueId"
+    post:
+      tags: [venues]
+      operationId: deactivateVenue
+      summary: >-
+        Deactivate a hotel or restaurant for good (administrators only); blocked while it has confirmed bookings that
+        have not ended
+      responses:
+        "204":
+          description: Deactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/BookingNotFound"
+        "409":
+          description: VENUE_HAS_ACTIVE_BOOKINGS with the count to resolve, or VENUE_INACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VenueHasActiveBookingsProblem"
   /api/compatibility:
     get:
       tags: [service]
@@ -1509,6 +1696,27 @@ components:
       schema:
         type: string
         format: uuid
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VenueId:
+      name: venueId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EditScope:
+      name: scope
+      in: query
+      required: false
+      description: SERIES only applies to an occurrence of a weekly Word; any other event answers 422 RECURRENCE_NOT_ALLOWED
+      schema:
+        $ref: "#/components/schemas/EditScope"
   responses:
     Unauthorized:
       description: Not authenticated, session expired or user deleted
@@ -1611,7 +1819,311 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    EventPlaceConflict:
+      description: >-
+        ROOM_OCCUPIED with the conflicting dates and slots, VENUE_OCCUPIED with the conflicting days, ROOM_INACTIVE,
+        VENUE_INACTIVE, CONVIVENCE_MONTH_TAKEN with the existing event, EVENT_ALREADY_STARTED, SERIES_SCHEDULE_LOCKED
+        or CONCURRENT_MODIFICATION; nothing is changed
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/EventConflictProblem"
+    VenueStateConflict:
+      description: VENUE_NAME_TAKEN or VENUE_INACTIVE
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   schemas:
+    EventType:
+      type: string
+      enum: [WORD, CONVIVENCE, EUCHARIST, PASSAGE]
+    PlaceKind:
+      type: string
+      enum: [ROOM, HOTEL, RESTAURANT]
+    VenueKind:
+      type: string
+      enum: [HOTEL, RESTAURANT]
+    EditScope:
+      type: string
+      enum: [OCCURRENCE, SERIES]
+      default: OCCURRENCE
+    EventBookingStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, CANCELLED, CONFIRMED]
+    Price:
+      type: string
+      description: Euros with at most two decimals; 422 PRICE_INVALID otherwise
+      pattern: "^[0-9]{1,5}(\\.[0-9]{1,2})?$"
+      examples:
+        - "15.00"
+    EventRecurrence:
+      type: object
+      required: [until]
+      properties:
+        until:
+          type: string
+          format: date
+          description: Last possible date, at most one year after the first occurrence
+    CreateEvent:
+      type: object
+      required: [type, title, date]
+      description: >-
+        One-day events send date, startTime and endTime; a weekend Convivence and a Passage send date and endDate
+        without times. Send roomId or venueId, never both. Fields of another type answer 422 FIELD_NOT_ALLOWED
+      properties:
+        type:
+          $ref: "#/components/schemas/EventType"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: A Word only accepts «palabra» or «penitencial»
+        communityId:
+          type: string
+          format: uuid
+          description: >-
+            Community the caller acts for; required for administrators (422 COMMUNITY_REQUIRED, or
+            COMMUNITY_NOT_FOUND), moderators may omit it or send their own (another community gets 403)
+        participantCommunityIds:
+          type: array
+          maxItems: 50
+          description: >-
+            Eucharist only, at least one (422 PARTICIPANTS_REQUIRED); moderators must include their own community;
+            repeated ids count once
+          items:
+            type: string
+            format: uuid
+        bookingCommunityId:
+          type: string
+          format: uuid
+          description: >-
+            Eucharist with a room created by an administrator; holder of the booking request, a participant;
+            defaults to communityId
+        roomId:
+          type: string
+          format: uuid
+        venueId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+          description: Day of a one-day event or first day of a whole-days event
+        endDate:
+          type: string
+          format: date
+        startTime:
+          $ref: "#/components/schemas/LocalTime"
+        endTime:
+          $ref: "#/components/schemas/LocalTime"
+        readings:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        price:
+          $ref: "#/components/schemas/Price"
+        recurrence:
+          $ref: "#/components/schemas/EventRecurrence"
+    UpdateEvent:
+      type: object
+      required: [version, title]
+      description: >-
+        Full desired state of the editable fields; the type never changes. With scope SERIES only title and readings
+        are read, and any change of date, slot or room answers 409 SERIES_SCHEDULE_LOCKED
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: Version read by the client; a different current version answers 409 CONCURRENT_MODIFICATION
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        participantCommunityIds:
+          type: array
+          maxItems: 50
+          description: Repeated ids count once
+          items:
+            type: string
+            format: uuid
+        roomId:
+          type: string
+          format: uuid
+        venueId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        startTime:
+          $ref: "#/components/schemas/LocalTime"
+        endTime:
+          $ref: "#/components/schemas/LocalTime"
+        readings:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        price:
+          $ref: "#/components/schemas/Price"
+    EventPlace:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind:
+          $ref: "#/components/schemas/PlaceKind"
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 80
+    Event:
+      type: object
+      required: [id, type, title, communityId, participantCommunityIds, date, version, canManage]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/EventType"
+        title:
+          type: string
+        communityId:
+          type: string
+          format: uuid
+          description: Owner community; for a Eucharist, its holder community
+        participantCommunityIds:
+          type: array
+          description: Communities that see the event; the owner alone except in a Eucharist
+          items:
+            type: string
+            format: uuid
+        date:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        startTime:
+          $ref: "#/components/schemas/LocalTime"
+        endTime:
+          $ref: "#/components/schemas/LocalTime"
+        roomId:
+          type: string
+          format: uuid
+          description: Kept for compatibility; place carries every kind of place
+        place:
+          $ref: "#/components/schemas/EventPlace"
+        readings:
+          type: string
+        body:
+          type: string
+        price:
+          $ref: "#/components/schemas/Price"
+        seriesId:
+          type: string
+          format: uuid
+        bookingRequestId:
+          type: string
+          format: uuid
+        bookingStatus:
+          $ref: "#/components/schemas/EventBookingStatus"
+        bookingRejectionReason:
+          type: string
+          maxLength: 500
+        bookingCommunityId:
+          type: string
+          format: uuid
+          description: >-
+            Community that holds the booking, whatever its status; for a Eucharist, always a participant, also
+            after rejection or cancellation
+        version:
+          type: integer
+          format: int64
+        canManage:
+          type: boolean
+          description: Whether the caller may edit and delete this event
+    EventPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Event"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+    EventConflictProblem:
+      allOf:
+        - $ref: "#/components/schemas/RoomOccupiedProblem"
+        - type: object
+          properties:
+            occupiedDays:
+              type: array
+              description: Present with VENUE_OCCUPIED; empty when another booking took the days concurrently
+              items:
+                type: string
+                format: date
+            existingEventId:
+              type: string
+              format: uuid
+              description: Present with CONVIVENCE_MONTH_TAKEN
+    Venue:
+      type: object
+      required: [id, kind, name, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/VenueKind"
+        name:
+          type: string
+          maxLength: 80
+        active:
+          type: boolean
+    VenueInput:
+      type: object
+      required: [kind, name]
+      properties:
+        kind:
+          $ref: "#/components/schemas/VenueKind"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+    VenueRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+    VenueHasActiveBookingsProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            activeBookings:
+              type: integer
+              minimum: 1
     Health:
       type: object
       required:
@@ -1843,6 +2355,13 @@ components:
             - MEMBER_ALREADY_MARRIED
             - MEMBER_NOT_MARRIED
             - DRAW_EXPIRED
+            - EVENT_ALREADY_STARTED
+            - CONVIVENCE_MONTH_TAKEN
+            - SERIES_SCHEDULE_LOCKED
+            - VENUE_OCCUPIED
+            - VENUE_INACTIVE
+            - VENUE_NAME_TAKEN
+            - VENUE_HAS_ACTIVE_BOOKINGS
     ValidationProblem:
       allOf:
         - $ref: "#/components/schemas/Problem"
@@ -1868,12 +2387,22 @@ components:
                       - PASSWORD_TOO_SHORT
                       - PASSWORD_TOO_LONG
                       - PASSWORD_TOO_COMMON
-                      - PASSWORD_CONTAINS_ACCESS_ID
-                      - CURRENT_PASSWORD_INCORRECT
-                      - END_NOT_AFTER_START
+                      - DAY_NOT_ALLOWED
+                      - TITLE_NOT_ALLOWED
+                      - PRICE_INVALID
+                      - PLACE_REQUIRED
+                      - PLACE_NOT_ALLOWED
+                      - PARTICIPANTS_REQUIRED
+                      - OWN_COMMUNITY_REQUIRED
+                      - HOLDER_NOT_PARTICIPANT
+                      - FIELD_NOT_ALLOWED
+                      - RECURRENCE_NOT_ALLOWED
                       - START_NOT_IN_FUTURE
+                      - END_NOT_AFTER_START
                       - RECURRENCE_UNTIL_BEFORE_DATE
                       - RECURRENCE_TOO_LONG
+                      - PASSWORD_CONTAINS_ACCESS_ID
+                      - CURRENT_PASSWORD_INCORRECT
                       - COMMUNITY_NUMBER_TAKEN
                       - COMMUNITY_DEACTIVATED
                       - PHONE_INVALID
@@ -1927,62 +2456,6 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-    EventType:
-      type: string
-      enum: [WORD, CONVIVENCE]
-    CreateEvent:
-      type: object
-      required: [type, title, roomId, date, startTime, endTime]
-      properties:
-        type:
-          $ref: "#/components/schemas/EventType"
-        title:
-          type: string
-          minLength: 1
-          maxLength: 120
-        communityId:
-          type: string
-          format: uuid
-          description: Community the caller acts for; required for administrators (422 COMMUNITY_REQUIRED, or COMMUNITY_NOT_FOUND), moderators may omit it or send their own (another community gets 403)
-        roomId:
-          type: string
-          format: uuid
-        date:
-          type: string
-          format: date
-        startTime:
-          $ref: "#/components/schemas/LocalTime"
-        endTime:
-          $ref: "#/components/schemas/LocalTime"
-    Event:
-      type: object
-      required: [id, type, title, communityId, roomId, date, startTime, endTime, bookingRequestId, bookingStatus]
-      properties:
-        id:
-          type: string
-          format: uuid
-        type:
-          $ref: "#/components/schemas/EventType"
-        title:
-          type: string
-        communityId:
-          type: string
-          format: uuid
-        roomId:
-          type: string
-          format: uuid
-        date:
-          type: string
-          format: date
-        startTime:
-          $ref: "#/components/schemas/LocalTime"
-        endTime:
-          $ref: "#/components/schemas/LocalTime"
-        bookingRequestId:
-          type: string
-          format: uuid
-        bookingStatus:
-          $ref: "#/components/schemas/BookingRequestStatus"
     OccupiedSlot:
       allOf:
         - $ref: "#/components/schemas/TimeSlot"

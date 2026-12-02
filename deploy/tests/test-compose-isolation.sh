@@ -13,7 +13,7 @@ export WEB_IMAGE="neocatecumenal-web:test-isolation"
 export NEOCAT_HOME="$work/home"
 export ALLOWED_ORIGINS="https://isolation.example.test"
 export PRIVACY_NOTICE_VERSION="v1"
-export MINIMUM_APP_VERSION="1.0.0"
+export MINIMUM_APP_VERSION="1.1.0"
 export NEOCAT_SECRETS_GID="1900"
 
 render() {

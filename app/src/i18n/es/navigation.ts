@@ -10,6 +10,8 @@ export const navigationText = {
   add: 'Añadir',
   newEvent: 'Nuevo evento',
   event: 'Evento',
+  editEvent: 'Editar evento',
+  roomOccupancy: 'Ocupación de salones',
   newBooking: 'Nueva reserva',
   pendingRequests: 'Pendientes',
   newUser: 'Nuevo usuario',
@@ -31,6 +33,7 @@ export const navigationText = {
   management: {
     users: 'Usuarios',
     rooms: 'Salones',
+    venues: 'Hoteles y restaurantes',
     communities: 'Comunidades',
     members: 'Hermanos',
   },

@@ -17,10 +17,20 @@ const event = {
   communityId: '6f1c1f1e-0000-4000-8000-000000000011',
   bookingRequestId: '6f1c1f1e-0000-4000-8000-000000000041',
   bookingStatus: 'PENDING' as const,
+  participantCommunityIds: ['6f1c1f1e-0000-4000-8000-000000000011'],
+  version: 0,
+  canManage: true,
 };
 
 function fakeApi(overrides: Partial<EventsApi> = {}): EventsApi {
-  return { create: jest.fn().mockResolvedValue({ ok: true, event }), get: jest.fn(), ...overrides };
+  return {
+    create: jest.fn().mockResolvedValue({ ok: true, event }),
+    get: jest.fn(),
+    list: jest.fn(),
+    update: jest.fn(),
+    remove: jest.fn(),
+    ...overrides,
+  };
 }
 
 describe('useCreateEvent', () => {
@@ -80,5 +90,25 @@ describe('useCreateEvent', () => {
     });
 
     expect(result.current.submitting).toBe(false);
+  });
+
+  it('creates once when submitted twice while the server answers', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const api = fakeApi({ create: jest.fn().mockReturnValue(new Promise((resolve) => (finish = resolve))) });
+    const { result } = await renderHook(() => useCreateEvent(api));
+
+    let first: Promise<unknown> = Promise.resolve();
+    let second: unknown;
+    await act(async () => {
+      first = result.current.create(input);
+      second = await result.current.create(input);
+    });
+    await act(async () => {
+      finish({ ok: true, event });
+      await first;
+    });
+
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(second).toBeNull();
   });
 });

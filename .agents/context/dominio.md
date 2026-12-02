@@ -18,12 +18,16 @@ dos grupos coincidan en el mismo salón y franja.
 | Hermano → `Member` | persona de una comunidad: nombre, apellidos opcionales, móvil, teléfono fijo y email, cada contacto con su consentimiento; sin dirección ni sexo; puede no tener usuario |
 | Usuario | cuenta de acceso de Identidad y acceso; puede vincularse a un hermano (uno a uno, misma comunidad) sin compartir datos |
 | Lugar | salón parroquial, hotel o restaurante |
-| Reserva | ocupación de un lugar en una franja |
+| Reserva | ocupación de un lugar: de un salón, por franja; de un hotel o restaurante, por días completos |
+| Reserva por días completos | reserva de hotel o restaurante para un evento: nace en el estado «confirmada», sin aprobación, y solapa con otra del mismo lugar si comparten algún día |
+| Reserva confirmada | estado de la reserva de hotel o restaurante; se cancela al editar fecha o lugar del evento o al borrarlo |
+| Comunidad titular | comunidad participante de una Eucaristía a cuyo nombre queda la reserva de salón; pasa a la primera participante restante si la titular deja la Eucaristía |
+| Serie | Palabras semanales con fecha fin obligatoria (máximo un año); se borra entera o por ocurrencia, y de la serie solo se editan título y lecturas |
 | Evento | actividad con fecha y lugar; se especializa en Eucaristía, Palabra, Convivencia y Paso |
-| Eucaristía | evento de varias comunidades, en sábado |
+| Eucaristía | evento de una o varias comunidades participantes, en sábado, con lugar opcional |
 | Palabra | evento de una comunidad en un salón, entre semana; título «palabra» o «penitencial», con lecturas |
-| Convivencia | evento mensual en domingo o de fin de semana; título, cuerpo, precio |
-| Paso | fin de semana en hotel de una comunidad |
+| Convivencia | evento mensual de una comunidad en domingo o de fin de semana (hotel o restaurante); título, cuerpo, precio |
+| Paso | fin de semana en hotel de una comunidad, de viernes o sábado al domingo siguiente |
 | Peregrinación | viaje con título, cuerpo, precio y fecha de salida; no guarda asistentes |
 | Noticia | aviso de ámbito general y público |
 | Ostiario | encargado de los salones; el principal reparte los salones de la parroquia |
@@ -51,7 +55,7 @@ El identificador de acceso es de 6 dígitos (100000–999999), lo genera el sist
 
 ## Bounded contexts
 
-Implementados: 1, 2, 3 y 7. Parcial: 4 (agenda mínima de la 001). Propuestos: 5 y 6.
+Implementados: 1, 2, 3, 4 y 7. Propuestos: 5 y 6.
 
 1. Identidad y acceso
 2. Comunidades y hermanos
@@ -67,6 +71,13 @@ Implementados: 1, 2, 3 y 7. Parcial: 4 (agenda mínima de la 001). Propuestos: 5
 - Generar grupos aleatorios de una comunidad: entre 2 y 20 grupos, reparto lo más uniforme posible; si hay más grupos que miembros, quedan grupos vacíos. Por defecto los matrimonios no se separan; si se permite, los cónyuges van a grupos distintos. Los grupos mezclan matrimonios y solteros.
 - Un reparto generado no se guarda hasta que el moderador o el administrador lo marca como usado. El siguiente reparto evita repetir compañeros del ciclo de cada hermano. El historial conserva como mucho los 60 repartos más recientes de la comunidad y borra los que se quedan con menos de 2 integrantes ([FR-020](../../specs/006-grupos-matrimonios-historial/spec.md)); no se purga por ciclo. Un reparto borrado o purgado no puede volver a marcarse con su ficha; borrar a un hermano borra su rastro.
 - El moderador solicita un salón; la solicitud queda pendiente y bloquea la franja; el administrador (ostiario jefe) la aprueba o la rechaza, con motivo opcional al rechazar.
+- Agenda: cuatro tipos de evento con sus reglas de día, lugar y contenido ([spec 007](../../specs/007-agenda-eventos/spec.md) FR-002b a FR-006):
+  - Eucaristía: sábado, una o varias comunidades participantes, lugar opcional (salón, hotel o restaurante);
+  - Palabra: una comunidad, lunes a viernes, salón, título «palabra» o «penitencial» y lecturas, con serie semanal opcional;
+  - Convivencia: una comunidad, domingo o fin de semana (hotel o restaurante), título, cuerpo y precio, una por comunidad y mes natural;
+  - Paso: una comunidad, de viernes o sábado al domingo siguiente, en hotel.
+- Un evento con salón crea su solicitud de reserva; con hotel o restaurante, una reserva confirmada por días completos. Editar fecha, franja o lugar sustituye la reserva; borrar el evento la cancela; los eventos se purgan un año después de su fin.
+- Excepción de Eucaristía ([FR-014](../../specs/007-agenda-eventos/spec.md)): el moderador de cualquier comunidad participante la edita o borra y puede añadir comunidades, pero no quitar la suya; otro moderador participante o un administrador sí puede quitarla, siempre que quede al menos una.
 - El moderador solo opera sobre su comunidad.
 - El administrador elige comunidad antes de operar.
 - Borrar es definitivo y pide confirmación.

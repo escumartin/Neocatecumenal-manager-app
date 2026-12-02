@@ -7,6 +7,7 @@ import io.github.escumartin.neocatecumenal.spaces.domain.RoomId;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomName;
 import io.github.escumartin.neocatecumenal.spaces.domain.RoomNameTaken;
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
@@ -41,6 +42,12 @@ public class RoomPersistenceAdapter implements RoomRepository {
     @Override
     public Optional<Room> findByIdForShare(RoomId id) {
         return repository.findByIdForShare(id.value()).map(RoomPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public List<Room> findAllById(Collection<RoomId> ids) {
+        return repository.findAllById(ids.stream().map(RoomId::value).toList()).stream()
+                .map(RoomPersistenceAdapter::toDomain).toList();
     }
 
     @Override

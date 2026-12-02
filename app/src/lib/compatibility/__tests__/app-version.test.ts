@@ -13,6 +13,11 @@ describe('app version comparison', () => {
     expect(isBelowMinimum('1.0.0', '1.0.1')).toBe(true);
   });
 
+  it('blocks the 1.0.0 build once the minimum is 1.1.0', () => {
+    expect(isBelowMinimum('1.0.0', '1.1.0')).toBe(true);
+    expect(isBelowMinimum('1.1.0', '1.1.0')).toBe(false);
+  });
+
   it('does not block an equal version', () => {
     expect(isBelowMinimum('1.0.0', '1.0.0')).toBe(false);
   });

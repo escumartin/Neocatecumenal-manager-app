@@ -1,5 +1,5 @@
 export type BookingStatusName =
-  'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'CONFIRMED';
 
 function formatDate(date: string): string {
   const [year, month, day] = date.split('-');
@@ -28,6 +28,7 @@ export const bookingsText = {
     APPROVED: 'Aprobada',
     REJECTED: 'Rechazada',
     CANCELLED: 'Cancelada',
+    CONFIRMED: 'Confirmada',
   } as Record<BookingStatusName, string>,
   occupancy: {
     title: 'Ocupación de salones',

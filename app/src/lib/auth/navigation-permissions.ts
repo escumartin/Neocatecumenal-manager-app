@@ -9,7 +9,7 @@ export function navigationFor(role: Me['role'] | undefined) {
   const tabs: TabName[] = isModerator
     ? ['agenda', 'reservas', 'gestion', 'comunidad', 'cuenta']
     : canSeeCommunity
-      ? ['comunidad', 'cuenta']
+      ? ['agenda', 'comunidad', 'cuenta']
       : ['cuenta'];
   return {
     tabs,

@@ -6,9 +6,11 @@ import io.github.escumartin.neocatecumenal.identity.infrastructure.config.Servic
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
 
 class ServicePropertiesTest {
 
@@ -27,6 +29,14 @@ class ServicePropertiesTest {
             assertThat(properties.minimumAppVersion()).isEqualTo("1.2.3");
             assertThat(properties.revision()).isEqualTo("86a5aa6");
         });
+    }
+
+    @Test
+    void theDefaultMinimumAppVersionOfTheApplicationIs110() {
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+
+        assertThat(yaml.getObject().getProperty("service.minimum-app-version")).isEqualTo("1.1.0");
     }
 
     @Test

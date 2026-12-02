@@ -638,9 +638,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Upcoming events (not ended yet) of a community ordered by start, including the Eucharists it takes part in. Registered users and moderators see their own community and may omit communityId; administrators must send it */
+        get: operations["listUpcomingEvents"];
         put?: never;
-        /** Create a one-day event in a room; its booking request is created in the same operation or nothing is saved */
+        /** Create an event of any type; a room creates its pending booking request, a hotel or restaurant its confirmed booking, in the same operation or nothing is saved. A Word with recurrence creates one event per week */
         post: operations["createEvent"];
         delete?: never;
         options?: never;
@@ -652,13 +653,73 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        /** Event with its place and the status of its booking; 404 if the caller's community does not take part */
+        get: operations["getEvent"];
+        /** Edit an event that has not started. Changing date, slot or place replaces its booking in the same operation; changing only texts keeps it. With scope SERIES only title and readings change, on this and every later occurrence of the weekly Word */
+        put: operations["updateEvent"];
+        post?: never;
+        /** Delete an event for good and cancel its active booking that has not started. With scope SERIES every later occurrence of the weekly Word is deleted and the started ones are kept */
+        delete: operations["deleteEvent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Event with the status of its booking request (moderators only for their community) */
-        get: operations["getEvent"];
+        /** Active hotels and restaurants */
+        get: operations["listVenues"];
         put?: never;
+        /** Create a hotel or restaurant (administrators only) */
+        post: operations["createVenue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/venues/{venueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename an active hotel or restaurant (administrators only); its kind never changes */
+        put: operations["renameVenue"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/venues/{venueId}/deactivation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate a hotel or restaurant for good (administrators only); blocked while it has confirmed bookings that have not ended */
+        post: operations["deactivateVenue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -779,6 +840,171 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        EventType: "WORD" | "CONVIVENCE" | "EUCHARIST" | "PASSAGE";
+        /** @enum {string} */
+        PlaceKind: "ROOM" | "HOTEL" | "RESTAURANT";
+        /** @enum {string} */
+        VenueKind: "HOTEL" | "RESTAURANT";
+        /**
+         * @default OCCURRENCE
+         * @enum {string}
+         */
+        EditScope: "OCCURRENCE" | "SERIES";
+        /** @enum {string} */
+        EventBookingStatus: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "CONFIRMED";
+        /**
+         * @description Euros with at most two decimals; 422 PRICE_INVALID otherwise
+         * @example 15.00
+         */
+        Price: string;
+        EventRecurrence: {
+            /**
+             * Format: date
+             * @description Last possible date, at most one year after the first occurrence
+             */
+            until: string;
+        };
+        /** @description One-day events send date, startTime and endTime; a weekend Convivence and a Passage send date and endDate without times. Send roomId or venueId, never both. Fields of another type answer 422 FIELD_NOT_ALLOWED */
+        CreateEvent: {
+            type: components["schemas"]["EventType"];
+            /** @description A Word only accepts «palabra» or «penitencial» */
+            title: string;
+            /**
+             * Format: uuid
+             * @description Community the caller acts for; required for administrators (422 COMMUNITY_REQUIRED, or COMMUNITY_NOT_FOUND), moderators may omit it or send their own (another community gets 403)
+             */
+            communityId?: string;
+            /** @description Eucharist only, at least one (422 PARTICIPANTS_REQUIRED); moderators must include their own community; repeated ids count once */
+            participantCommunityIds?: string[];
+            /**
+             * Format: uuid
+             * @description Eucharist with a room created by an administrator; holder of the booking request, a participant; defaults to communityId
+             */
+            bookingCommunityId?: string;
+            /** Format: uuid */
+            roomId?: string;
+            /** Format: uuid */
+            venueId?: string;
+            /**
+             * Format: date
+             * @description Day of a one-day event or first day of a whole-days event
+             */
+            date: string;
+            /** Format: date */
+            endDate?: string;
+            startTime?: components["schemas"]["LocalTime"];
+            endTime?: components["schemas"]["LocalTime"];
+            readings?: string;
+            body?: string;
+            price?: components["schemas"]["Price"];
+            recurrence?: components["schemas"]["EventRecurrence"];
+        };
+        /** @description Full desired state of the editable fields; the type never changes. With scope SERIES only title and readings are read, and any change of date, slot or room answers 409 SERIES_SCHEDULE_LOCKED */
+        UpdateEvent: {
+            /**
+             * Format: int64
+             * @description Version read by the client; a different current version answers 409 CONCURRENT_MODIFICATION
+             */
+            version: number;
+            title: string;
+            /** @description Repeated ids count once */
+            participantCommunityIds?: string[];
+            /** Format: uuid */
+            roomId?: string;
+            /** Format: uuid */
+            venueId?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: date */
+            endDate?: string;
+            startTime?: components["schemas"]["LocalTime"];
+            endTime?: components["schemas"]["LocalTime"];
+            readings?: string;
+            body?: string;
+            price?: components["schemas"]["Price"];
+        };
+        EventPlace: {
+            kind: components["schemas"]["PlaceKind"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        Event: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["EventType"];
+            title: string;
+            /**
+             * Format: uuid
+             * @description Owner community; for a Eucharist, its holder community
+             */
+            communityId: string;
+            /** @description Communities that see the event; the owner alone except in a Eucharist */
+            participantCommunityIds: string[];
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            endDate?: string;
+            startTime?: components["schemas"]["LocalTime"];
+            endTime?: components["schemas"]["LocalTime"];
+            /**
+             * Format: uuid
+             * @description Kept for compatibility; place carries every kind of place
+             */
+            roomId?: string;
+            place?: components["schemas"]["EventPlace"];
+            readings?: string;
+            body?: string;
+            price?: components["schemas"]["Price"];
+            /** Format: uuid */
+            seriesId?: string;
+            /** Format: uuid */
+            bookingRequestId?: string;
+            bookingStatus?: components["schemas"]["EventBookingStatus"];
+            bookingRejectionReason?: string;
+            /**
+             * Format: uuid
+             * @description Community that holds the booking, whatever its status; for a Eucharist, always a participant, also after rejection or cancellation
+             */
+            bookingCommunityId?: string;
+            /** Format: int64 */
+            version: number;
+            /** @description Whether the caller may edit and delete this event */
+            canManage: boolean;
+        };
+        EventPage: {
+            items: components["schemas"]["Event"][];
+            page: number;
+            size: number;
+            totalItems: number;
+        };
+        EventConflictProblem: components["schemas"]["RoomOccupiedProblem"] & {
+            /** @description Present with VENUE_OCCUPIED; empty when another booking took the days concurrently */
+            occupiedDays?: string[];
+            /**
+             * Format: uuid
+             * @description Present with CONVIVENCE_MONTH_TAKEN
+             */
+            existingEventId?: string;
+        };
+        Venue: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["VenueKind"];
+            name: string;
+            active: boolean;
+        };
+        VenueInput: {
+            kind: components["schemas"]["VenueKind"];
+            name: string;
+        };
+        VenueRename: {
+            name: string;
+        };
+        VenueHasActiveBookingsProblem: components["schemas"]["Problem"] & {
+            activeBookings?: number;
+        };
         Health: {
             /** @example UP */
             status: string;
@@ -878,13 +1104,13 @@ export interface components {
              * @description Stable error code the client maps to a localised message
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "INVALID_CREDENTIALS" | "LOGIN_TEMPORARILY_BLOCKED" | "PRIVACY_NOTICE_PENDING" | "PRIVACY_NOTICE_OUTDATED" | "PASSWORD_CHANGE_REQUIRED" | "LAST_ADMINISTRATOR" | "LAST_MODERATOR" | "SELF_ACTION_FORBIDDEN" | "CONCURRENT_MODIFICATION" | "BAD_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "INTERNAL_ERROR" | "ROOM_OCCUPIED" | "BOOKING_REQUEST_ALREADY_RESOLVED" | "BOOKING_REQUEST_NOT_ACTIVE" | "BOOKING_ALREADY_STARTED" | "ROOM_NAME_TAKEN" | "ROOM_INACTIVE" | "ROOM_HAS_ACTIVE_BOOKINGS" | "COMMUNITY_NOT_EMPTY" | "COMMUNITY_HAS_HISTORY" | "COMMUNITY_HAS_RESPONSIBLE" | "COMMUNITY_HAS_PRIVILEGED_USERS" | "COMMUNITY_DEACTIVATED" | "RESPONSIBLE_REQUIRED" | "MEMBER_ALREADY_LINKED" | "USER_ALREADY_LINKED" | "MEMBER_NOT_LINKED" | "CONSENT_MANAGED_BY_MEMBER" | "USER_LINKED_TO_MEMBER" | "MEMBER_ALREADY_MARRIED" | "MEMBER_NOT_MARRIED" | "DRAW_EXPIRED";
+            code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "INVALID_CREDENTIALS" | "LOGIN_TEMPORARILY_BLOCKED" | "PRIVACY_NOTICE_PENDING" | "PRIVACY_NOTICE_OUTDATED" | "PASSWORD_CHANGE_REQUIRED" | "LAST_ADMINISTRATOR" | "LAST_MODERATOR" | "SELF_ACTION_FORBIDDEN" | "CONCURRENT_MODIFICATION" | "BAD_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "INTERNAL_ERROR" | "ROOM_OCCUPIED" | "BOOKING_REQUEST_ALREADY_RESOLVED" | "BOOKING_REQUEST_NOT_ACTIVE" | "BOOKING_ALREADY_STARTED" | "ROOM_NAME_TAKEN" | "ROOM_INACTIVE" | "ROOM_HAS_ACTIVE_BOOKINGS" | "COMMUNITY_NOT_EMPTY" | "COMMUNITY_HAS_HISTORY" | "COMMUNITY_HAS_RESPONSIBLE" | "COMMUNITY_HAS_PRIVILEGED_USERS" | "COMMUNITY_DEACTIVATED" | "RESPONSIBLE_REQUIRED" | "MEMBER_ALREADY_LINKED" | "USER_ALREADY_LINKED" | "MEMBER_NOT_LINKED" | "CONSENT_MANAGED_BY_MEMBER" | "USER_LINKED_TO_MEMBER" | "MEMBER_ALREADY_MARRIED" | "MEMBER_NOT_MARRIED" | "DRAW_EXPIRED" | "EVENT_ALREADY_STARTED" | "CONVIVENCE_MONTH_TAKEN" | "SERIES_SCHEDULE_LOCKED" | "VENUE_OCCUPIED" | "VENUE_INACTIVE" | "VENUE_NAME_TAKEN" | "VENUE_HAS_ACTIVE_BOOKINGS";
         };
         ValidationProblem: components["schemas"]["Problem"] & {
             errors: {
                 field: string;
                 /** @enum {string} */
-                code: "REQUIRED" | "TOO_LONG" | "INVALID_FORMAT" | "COMMUNITY_REQUIRED" | "COMMUNITY_NOT_FOUND" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_TOO_COMMON" | "PASSWORD_CONTAINS_ACCESS_ID" | "CURRENT_PASSWORD_INCORRECT" | "END_NOT_AFTER_START" | "START_NOT_IN_FUTURE" | "RECURRENCE_UNTIL_BEFORE_DATE" | "RECURRENCE_TOO_LONG" | "COMMUNITY_NUMBER_TAKEN" | "COMMUNITY_DEACTIVATED" | "PHONE_INVALID" | "EMAIL_INVALID" | "CONSENT_REQUIRED" | "NOTICE_NOT_GIVEN" | "MEMBER_NOT_IN_COMMUNITY" | "USER_NOT_IN_COMMUNITY" | "USER_NOT_FOUND" | "SPOUSE_IS_SAME_MEMBER";
+                code: "REQUIRED" | "TOO_LONG" | "INVALID_FORMAT" | "COMMUNITY_REQUIRED" | "COMMUNITY_NOT_FOUND" | "PASSWORD_TOO_SHORT" | "PASSWORD_TOO_LONG" | "PASSWORD_TOO_COMMON" | "DAY_NOT_ALLOWED" | "TITLE_NOT_ALLOWED" | "PRICE_INVALID" | "PLACE_REQUIRED" | "PLACE_NOT_ALLOWED" | "PARTICIPANTS_REQUIRED" | "OWN_COMMUNITY_REQUIRED" | "HOLDER_NOT_PARTICIPANT" | "FIELD_NOT_ALLOWED" | "RECURRENCE_NOT_ALLOWED" | "START_NOT_IN_FUTURE" | "END_NOT_AFTER_START" | "RECURRENCE_UNTIL_BEFORE_DATE" | "RECURRENCE_TOO_LONG" | "PASSWORD_CONTAINS_ACCESS_ID" | "CURRENT_PASSWORD_INCORRECT" | "COMMUNITY_NUMBER_TAKEN" | "COMMUNITY_DEACTIVATED" | "PHONE_INVALID" | "EMAIL_INVALID" | "CONSENT_REQUIRED" | "NOTICE_NOT_GIVEN" | "MEMBER_NOT_IN_COMMUNITY" | "USER_NOT_IN_COMMUNITY" | "USER_NOT_FOUND" | "SPOUSE_IS_SAME_MEMBER";
             }[];
         };
         LoginBlockedProblem: components["schemas"]["Problem"] & {
@@ -904,40 +1130,6 @@ export interface components {
         };
         RoomInput: {
             name: string;
-        };
-        /** @enum {string} */
-        EventType: "WORD" | "CONVIVENCE";
-        CreateEvent: {
-            type: components["schemas"]["EventType"];
-            title: string;
-            /**
-             * Format: uuid
-             * @description Community the caller acts for; required for administrators (422 COMMUNITY_REQUIRED, or COMMUNITY_NOT_FOUND), moderators may omit it or send their own (another community gets 403)
-             */
-            communityId?: string;
-            /** Format: uuid */
-            roomId: string;
-            /** Format: date */
-            date: string;
-            startTime: components["schemas"]["LocalTime"];
-            endTime: components["schemas"]["LocalTime"];
-        };
-        Event: {
-            /** Format: uuid */
-            id: string;
-            type: components["schemas"]["EventType"];
-            title: string;
-            /** Format: uuid */
-            communityId: string;
-            /** Format: uuid */
-            roomId: string;
-            /** Format: date */
-            date: string;
-            startTime: components["schemas"]["LocalTime"];
-            endTime: components["schemas"]["LocalTime"];
-            /** Format: uuid */
-            bookingRequestId: string;
-            bookingStatus: components["schemas"]["BookingRequestStatus"];
         };
         OccupiedSlot: components["schemas"]["TimeSlot"] & {
             /** @enum {string} */
@@ -1380,6 +1572,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description ROOM_OCCUPIED with the conflicting dates and slots, VENUE_OCCUPIED with the conflicting days, ROOM_INACTIVE, VENUE_INACTIVE, CONVIVENCE_MONTH_TAKEN with the existing event, EVENT_ALREADY_STARTED, SERIES_SCHEDULE_LOCKED or CONCURRENT_MODIFICATION; nothing is changed */
+        EventPlaceConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["EventConflictProblem"];
+            };
+        };
+        /** @description VENUE_NAME_TAKEN or VENUE_INACTIVE */
+        VenueStateConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         UserId: string;
@@ -1387,6 +1597,10 @@ export interface components {
         BookingRequestId: string;
         CommunityId: string;
         MemberId: string;
+        EventId: string;
+        VenueId: string;
+        /** @description SERIES only applies to an occurrence of a weekly Word; any other event answers 422 RECURRENCE_NOT_ALLOWED */
+        EditScope: components["schemas"]["EditScope"];
     };
     requestBodies: never;
     headers: never;
@@ -2639,6 +2853,33 @@ export interface operations {
             409: components["responses"]["BookingStateConflict"];
         };
     };
+    listUpcomingEvents: {
+        parameters: {
+            query?: {
+                communityId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of upcoming events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     createEvent: {
         parameters: {
             query?: never;
@@ -2652,7 +2893,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Event and its pending booking request registered */
+            /** @description Event registered; for a weekly Word, the first occurrence */
             201: {
                 headers: {
                     Location?: string;
@@ -2665,15 +2906,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["BookingNotFound"];
-            /** @description ROOM_OCCUPIED with the conflicting dates, or ROOM_INACTIVE; neither the event nor the booking request is saved */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["RoomOccupiedProblem"];
-                };
-            };
+            409: components["responses"]["EventPlaceConflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };
@@ -2682,7 +2915,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -2700,6 +2933,180 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["BookingNotFound"];
+        };
+    };
+    updateEvent: {
+        parameters: {
+            query?: {
+                /** @description SERIES only applies to an occurrence of a weekly Word; any other event answers 422 RECURRENCE_NOT_ALLOWED */
+                scope?: components["parameters"]["EditScope"];
+            };
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEvent"];
+            };
+        };
+        responses: {
+            /** @description Event after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BookingNotFound"];
+            409: components["responses"]["EventPlaceConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteEvent: {
+        parameters: {
+            query?: {
+                /** @description SERIES only applies to an occurrence of a weekly Word; any other event answers 422 RECURRENCE_NOT_ALLOWED */
+                scope?: components["parameters"]["EditScope"];
+            };
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BookingNotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listVenues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active venues ordered by kind and name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venue"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueInput"];
+            };
+        };
+        responses: {
+            /** @description Venue created and active */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["VenueStateConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    renameVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueRename"];
+            };
+        };
+        responses: {
+            /** @description Venue renamed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BookingNotFound"];
+            409: components["responses"]["VenueStateConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deactivateVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deactivated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BookingNotFound"];
+            /** @description VENUE_HAS_ACTIVE_BOOKINGS with the count to resolve, or VENUE_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["VenueHasActiveBookingsProblem"];
+                };
+            };
         };
     };
     getCompatibility: {

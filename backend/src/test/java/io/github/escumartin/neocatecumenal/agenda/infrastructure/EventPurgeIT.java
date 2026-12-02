@@ -7,6 +7,7 @@ import io.github.escumartin.neocatecumenal.agenda.application.port.out.EventRepo
 import io.github.escumartin.neocatecumenal.agenda.domain.BookingRequestId;
 import io.github.escumartin.neocatecumenal.agenda.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.agenda.domain.Event;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventFixtures;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventId;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventTitle;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventType;
@@ -58,10 +59,23 @@ class EventPurgeIT {
     }
 
     private Event on(LocalDate date) {
-        return events.save(Event.restore(new EventId(UUID.randomUUID()), new CommunityId(UUID.randomUUID()),
-                EventType.WORD, new EventTitle("Opening word"), date,
-                new TimeSlot(LocalTime.of(18, 0), LocalTime.of(20, 0)), new RoomId(UUID.randomUUID()),
-                new BookingRequestId(UUID.randomUUID()), new UserId(UUID.randomUUID()), Instant.now()));
+        return events.save(EventFixtures.wordOn(date, new UserId(UUID.randomUUID()), Instant.now()));
+    }
+
+    private UUID insertDatedEvent(LocalDate date, LocalDate endDate) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into event (id, community_id, type, title, event_date, end_date, created_at, version)
+                values (?, ?, 'CONVIVENCE', 'Weekend', ?, ?, now(), 0)
+                """, id, UUID.randomUUID(), java.sql.Date.valueOf(date),
+                endDate == null ? null : java.sql.Date.valueOf(endDate));
+        jdbc.update("insert into event_participant (event_id, community_id) values (?, ?)", id, UUID.randomUUID());
+        jdbc.update("insert into event_participant (event_id, community_id) values (?, ?)", id, UUID.randomUUID());
+        return id;
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("select count(*) from " + table, Integer.class);
     }
 
     @Test
@@ -93,6 +107,39 @@ class EventPurgeIT {
         assertThat(jdbc.queryForObject("select count(*) from event", Integer.class)).isEqualTo(2);
         assertThat(events.findById(recent.id())).isPresent();
         assertThat(events.findById(upcoming.id())).isPresent();
+    }
+
+    @Test
+    void anExpiredEventIsDeletedWithItsParticipants() {
+        insertDatedEvent(TODAY.minusYears(1).minusDays(3), null);
+
+        purge.purge();
+
+        assertThat(count("event")).isZero();
+        assertThat(count("event_participant")).isZero();
+    }
+
+    @Test
+    void aMultiDayEventIsPurgedByItsEndDateNotItsStartDate() {
+        UUID endedLongAgo = insertDatedEvent(TODAY.minusYears(1).minusDays(5), TODAY.minusYears(1).minusDays(2));
+        UUID stillWithinRetention = insertDatedEvent(TODAY.minusYears(1).minusDays(5), TODAY.minusYears(1));
+
+        purge.purge();
+
+        assertThat(jdbc.queryForList("select id from event", UUID.class)).containsExactly(stillWithinRetention)
+                .doesNotContain(endedLongAgo);
+        assertThat(count("event_participant")).isEqualTo(2);
+    }
+
+    @Test
+    void theEventTablesStoreNoUserColumnBesidesTheAnonymizableCreator() {
+        List<String> userColumns = jdbc.queryForList("""
+                select table_name || '.' || column_name from information_schema.columns
+                where table_schema = 'public' and table_name in ('event_participant', 'venue', 'venue_booking')
+                    and (column_name like '%user%' or column_name like '%created_by%' or column_name like '%requested_by%')
+                """, String.class);
+
+        assertThat(userColumns).isEmpty();
     }
 
     @Test

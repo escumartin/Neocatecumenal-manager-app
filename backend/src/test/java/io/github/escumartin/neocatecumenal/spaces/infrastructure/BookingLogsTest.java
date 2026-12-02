@@ -156,4 +156,15 @@ class BookingLogsTest {
 
         assertThat(everythingLogged()).doesNotContain(REASON_SENTINEL);
     }
+
+    @Test
+    void aRejectedConflictIsNotLoggedByTheServiceBecauseTheHandlerLogsIt() {
+        request(DATE);
+        appender.list.clear();
+
+        assertThatThrownBy(() -> request(DATE)).isInstanceOf(RoomOccupied.class);
+
+        assertThat(appender.list).filteredOn(event -> event.getLoggerName().startsWith("io.github.escumartin"))
+                .noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.INFO));
+    }
 }

@@ -17,6 +17,6 @@ public class AgendaApiAdapter implements AgendaApi {
     @Override
     @Transactional(readOnly = true)
     public boolean hasEventsFor(UUID communityId) {
-        return events.existsByCommunity(new CommunityId(communityId));
+        return events.existsByCommunityOrParticipant(new CommunityId(communityId));
     }
 }

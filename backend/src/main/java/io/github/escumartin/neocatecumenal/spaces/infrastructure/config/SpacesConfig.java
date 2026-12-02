@@ -43,6 +43,29 @@ import java.time.Clock;
 import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.BookVenueForEvent;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.CancelEventBooking;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.CreateVenue;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.DeactivateVenue;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.GetEventBookings;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.ListVenues;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.PurgeExpiredVenueBookings;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.RenameVenue;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.ReplaceEventBooking;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.TransferEventBooking;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.VenueBookingCounter;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.VenueBookingRepository;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.VenueRepository;
+import io.github.escumartin.neocatecumenal.spaces.application.service.BookVenueForEventService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.CancelEventBookingService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.CreateVenueService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.DeactivateVenueService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.GetEventBookingsService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.ListVenuesService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.PurgeExpiredVenueBookingsService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.RenameVenueService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.ReplaceEventBookingService;
+import io.github.escumartin.neocatecumenal.spaces.application.service.TransferEventBookingService;
 
 @Configuration
 public class SpacesConfig {
@@ -125,8 +148,71 @@ public class SpacesConfig {
     }
 
     @Bean
-    SpacesApi spacesApi(BookRoomForEvent bookRoomForEvent, BookingRequestRepository requests) {
-        return new SpacesApiAdapter(bookRoomForEvent, requests);
+    BookVenueForEvent bookVenueForEvent(VenueRepository venues, VenueBookingRepository venueBookings,
+            SpacesServiceClock clock) {
+        return new BookVenueForEventService(venues, venueBookings, clock.clock());
+    }
+
+    @Bean
+    ReplaceEventBooking replaceEventBooking(RoomRepository rooms, BookingRequestRepository requests,
+            VenueRepository venues, VenueBookingRepository venueBookings, CancelEventBooking cancelEventBooking,
+            BookRoomForEvent bookRoomForEvent, BookVenueForEvent bookVenueForEvent) {
+        return new ReplaceEventBookingService(rooms, requests, venues, venueBookings, cancelEventBooking,
+                bookRoomForEvent, bookVenueForEvent);
+    }
+
+    @Bean
+    CancelEventBooking cancelEventBooking(BookingRequestRepository requests, VenueBookingRepository venueBookings,
+            SpacesServiceClock clock) {
+        return new CancelEventBookingService(requests, venueBookings, clock.clock());
+    }
+
+    @Bean
+    TransferEventBooking transferEventBooking(BookingRequestRepository requests,
+            VenueBookingRepository venueBookings, SpacesServiceClock clock) {
+        return new TransferEventBookingService(requests, venueBookings, clock.clock());
+    }
+
+    @Bean
+    GetEventBookings getEventBookings(RoomRepository rooms, BookingRequestRepository requests,
+            VenueRepository venues, VenueBookingRepository venueBookings) {
+        return new GetEventBookingsService(rooms, requests, venues, venueBookings);
+    }
+
+    @Bean
+    SpacesApi spacesApi(BookRoomForEvent bookRoomForEvent, BookVenueForEvent bookVenueForEvent,
+            ReplaceEventBooking replaceEventBooking, TransferEventBooking transferEventBooking,
+            CancelEventBooking cancelEventBooking, GetEventBookings getEventBookings,
+            BookingRequestRepository requests, VenueBookingRepository venueBookings, VenueRepository venues) {
+        return new SpacesApiAdapter(bookRoomForEvent, bookVenueForEvent, replaceEventBooking,
+                transferEventBooking, cancelEventBooking, getEventBookings, requests, venueBookings, venues);
+    }
+
+    @Bean
+    ListVenues listVenues(VenueRepository venues) {
+        return new ListVenuesService(venues);
+    }
+
+    @Bean
+    CreateVenue createVenue(VenueRepository venues) {
+        return new CreateVenueService(venues);
+    }
+
+    @Bean
+    RenameVenue renameVenue(VenueRepository venues) {
+        return new RenameVenueService(venues);
+    }
+
+    @Bean
+    DeactivateVenue deactivateVenue(VenueRepository venues, VenueBookingCounter counter,
+            SpacesServiceClock clock) {
+        return new DeactivateVenueService(venues, counter, clock.clock());
+    }
+
+    @Bean
+    PurgeExpiredVenueBookings purgeExpiredVenueBookings(VenueBookingRepository venueBookings,
+            SpacesServiceClock clock) {
+        return new PurgeExpiredVenueBookingsService(venueBookings, clock.clock());
     }
 
     @Bean

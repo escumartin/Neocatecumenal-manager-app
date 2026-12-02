@@ -16,6 +16,13 @@ export default function GestionLayout() {
         }}
       />
       <Stack.Screen
+        name="lugares"
+        options={{
+          ...detailStackOptions,
+          title: navigationText.management.venues,
+        }}
+      />
+      <Stack.Screen
         name="usuarios/index"
         options={{
           ...detailStackOptions,

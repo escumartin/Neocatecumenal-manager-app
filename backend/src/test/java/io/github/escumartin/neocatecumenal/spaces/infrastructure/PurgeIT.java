@@ -3,6 +3,7 @@ package io.github.escumartin.neocatecumenal.spaces.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.escumartin.neocatecumenal.spaces.application.port.in.PurgeExpiredBookings;
+import io.github.escumartin.neocatecumenal.spaces.application.port.in.PurgeExpiredVenueBookings;
 import io.github.escumartin.neocatecumenal.spaces.application.port.out.BookingRequestRepository;
 import io.github.escumartin.neocatecumenal.spaces.application.port.out.RoomRepository;
 import io.github.escumartin.neocatecumenal.spaces.domain.Actor;
@@ -59,6 +60,9 @@ class PurgeIT {
     private PurgeExpiredBookings purge;
 
     @Autowired
+    private PurgeExpiredVenueBookings purgeVenueBookings;
+
+    @Autowired
     private ScheduledAnnotationBeanPostProcessor scheduler;
 
     @Autowired
@@ -68,7 +72,7 @@ class PurgeIT {
 
     @BeforeEach
     void setUp() {
-        jdbc.execute("truncate event, booking_status_change, booking, booking_request, room cascade");
+        jdbc.execute("truncate event, venue_booking, venue, booking_status_change, booking, booking_request, room cascade");
         room = rooms.save(Room.create(new Actor(new UserId(UUID.randomUUID()), ActorRole.ADMINISTRATOR, COMMUNITY),
                 new RoomName("Main hall")));
     }
@@ -84,6 +88,21 @@ class PurgeIT {
         return requests.save(BookingRequest.restore(new BookingRequestId(UUID.randomUUID()), room.id(), COMMUNITY,
                 user, new Reason("Catechesis"), null, lastDate.minusWeeks(1), lastDate, SLOT,
                 BookingRequestStatus.APPROVED, occurrences, history));
+    }
+
+    private void venueBookingEndingOn(UUID venue, LocalDate first, LocalDate last) {
+        jdbc.update("""
+                insert into venue_booking (id, venue_id, community_id, event_id, first_date, last_date, status,
+                    version, created_at)
+                values (?, ?, ?, ?, ?, ?, 'CONFIRMED', 0, now())
+                """, UUID.randomUUID(), venue, UUID.randomUUID(), UUID.randomUUID(), java.sql.Date.valueOf(first),
+                java.sql.Date.valueOf(last));
+    }
+
+    private UUID venue() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into venue (id, kind, name, active, version, created_at) values (?, 'HOTEL', 'Sea hotel', true, 0, now())", id);
+        return id;
     }
 
     private int count(String table) {
@@ -125,6 +144,38 @@ class PurgeIT {
         assertThat(requests.findById(recent.id())).isPresent();
         assertThat(requests.findById(upcoming.id())).isPresent();
         assertThat(count("booking")).isEqualTo(4);
+    }
+
+    @Test
+    void aVenueBookingEndedMoreThanOneYearAgoIsDeleted() {
+        UUID venue = venue();
+        venueBookingEndingOn(venue, TODAY.minusYears(1).minusDays(4), TODAY.minusYears(1).minusDays(1));
+
+        purgeVenueBookings.purge();
+
+        assertThat(count("venue_booking")).isZero();
+        assertThat(count("venue")).isEqualTo(1);
+    }
+
+    @Test
+    void aVenueBookingEndedExactlyOneYearAgoIsKept() {
+        UUID venue = venue();
+        venueBookingEndingOn(venue, TODAY.minusYears(1).minusDays(2), TODAY.minusYears(1));
+
+        purgeVenueBookings.purge();
+
+        assertThat(count("venue_booking")).isEqualTo(1);
+    }
+
+    @Test
+    void onlyTheExpiredVenueBookingsAreDeleted() {
+        UUID venue = venue();
+        venueBookingEndingOn(venue, TODAY.minusYears(2).minusDays(2), TODAY.minusYears(2));
+        venueBookingEndingOn(venue, TODAY.plusDays(10), TODAY.plusDays(12));
+
+        purgeVenueBookings.purge();
+
+        assertThat(count("venue_booking")).isEqualTo(1);
     }
 
     @Test

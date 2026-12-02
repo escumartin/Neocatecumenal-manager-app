@@ -46,7 +46,7 @@ class DeleteCommunityVsHistoryRaceIT extends AbstractRaceIT {
     }
 
     private Callable<RaceHarness.Response> createEvent(UUID community, UUID room, int hour) {
-        String body = "{\"type\":\"WORD\",\"title\":\"Opening word\",\"roomId\":\"" + room + "\",\"communityId\":\""
+        String body = "{\"type\":\"WORD\",\"title\":\"Palabra\",\"readings\":\"Psalm 1\",\"roomId\":\"" + room + "\",\"communityId\":\""
                 + community + "\",\"date\":\"" + tomorrow() + "\",\"startTime\":\"" + time(hour)
                 + "\",\"endTime\":\"" + time(hour + 1) + "\"}";
         return () -> harness.send(json(post("/api/events"), body));
@@ -58,7 +58,8 @@ class DeleteCommunityVsHistoryRaceIT extends AbstractRaceIT {
     }
 
     private static String tomorrow() {
-        return LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(1).toString();
+        return LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(8)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY)).toString();
     }
 
     private static String time(int hour) {

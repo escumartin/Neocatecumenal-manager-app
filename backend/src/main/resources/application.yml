@@ -14,7 +14,7 @@ spring:
 server:
   forward-headers-strategy: none
 service:
-  minimum-app-version: 1.0.0
+  minimum-app-version: 1.1.0
   revision: ${SERVICE_REVISION:0000000}
 neocat:
   groups:

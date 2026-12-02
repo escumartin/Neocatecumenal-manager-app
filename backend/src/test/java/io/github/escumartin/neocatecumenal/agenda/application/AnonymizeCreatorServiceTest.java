@@ -9,6 +9,7 @@ import io.github.escumartin.neocatecumenal.agenda.application.service.AnonymizeC
 import io.github.escumartin.neocatecumenal.agenda.domain.BookingRequestId;
 import io.github.escumartin.neocatecumenal.agenda.domain.CommunityId;
 import io.github.escumartin.neocatecumenal.agenda.domain.Event;
+import io.github.escumartin.neocatecumenal.agenda.domain.EventFixtures;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventId;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventTitle;
 import io.github.escumartin.neocatecumenal.agenda.domain.EventType;
@@ -37,10 +38,8 @@ class AnonymizeCreatorServiceTest {
     }
 
     private Event storedBy(UserId creator) {
-        return events.save(Event.restore(new EventId(UUID.randomUUID()), new CommunityId(UUID.randomUUID()),
-                EventType.WORD, new EventTitle("Opening word"), LocalDate.of(2030, 5, 11),
-                new TimeSlot(LocalTime.of(18, 0), LocalTime.of(20, 0)), new RoomId(UUID.randomUUID()),
-                new BookingRequestId(UUID.randomUUID()), creator, Instant.parse("2030-05-01T10:00:00Z")));
+        return events.save(EventFixtures.wordOn(LocalDate.of(2030, 5, 13), creator,
+                Instant.parse("2030-05-01T10:00:00Z")));
     }
 
     @Test
@@ -60,8 +59,8 @@ class AnonymizeCreatorServiceTest {
 
         Event found = events.findById(event.id()).orElseThrow();
         assertThat(found.title()).isEqualTo(new EventTitle("Opening word"));
-        assertThat(found.date()).isEqualTo(event.date());
-        assertThat(found.bookingRequestId()).isEqualTo(event.bookingRequestId());
+        assertThat(found.schedule()).isEqualTo(event.schedule());
+        assertThat(found.booking()).isEqualTo(event.booking());
     }
 
     @Test

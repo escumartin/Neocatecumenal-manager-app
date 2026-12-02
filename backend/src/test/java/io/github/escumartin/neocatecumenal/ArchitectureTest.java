@@ -94,4 +94,52 @@ class ArchitectureTest {
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }
+
+    @Test
+    void agendaAndSpacesDomainsDoNotDependOnFrameworksOrCryptography() {
+        noClasses().that().resideInAnyPackage("io.github.escumartin.neocatecumenal.agenda.domain..",
+                        "io.github.escumartin.neocatecumenal.spaces.domain..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.persistence..",
+                        "com.fasterxml..", "tools.jackson..", "javax.crypto..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void agendaDomainDoesNotImportSpaces() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.agenda.domain..")
+                .should().dependOnClassesThat().resideInAPackage("io.github.escumartin.neocatecumenal.spaces..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void agendaUsesSpacesOnlyThroughItsRootPackage() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.agenda..")
+                .should().dependOnClassesThat().resideInAnyPackage("io.github.escumartin.neocatecumenal.spaces.domain..",
+                        "io.github.escumartin.neocatecumenal.spaces.application..",
+                        "io.github.escumartin.neocatecumenal.spaces.infrastructure..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void spacesDoesNotImportAgenda() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.spaces..")
+                .should().dependOnClassesThat().resideInAPackage("io.github.escumartin.neocatecumenal.agenda..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void agendaAndSpacesPersistOnlyThroughTheirPersistenceAdapters() {
+        noClasses().that().resideInAnyPackage("io.github.escumartin.neocatecumenal.agenda..",
+                        "io.github.escumartin.neocatecumenal.spaces..")
+                .and().resideOutsideOfPackages("io.github.escumartin.neocatecumenal.agenda.infrastructure.out.persistence..",
+                        "io.github.escumartin.neocatecumenal.agenda.infrastructure.out.lock..",
+                        "io.github.escumartin.neocatecumenal.spaces.infrastructure.out.persistence..")
+                .should().dependOnClassesThat().resideInAnyPackage("jakarta.persistence..", "org.springframework.data..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
 }

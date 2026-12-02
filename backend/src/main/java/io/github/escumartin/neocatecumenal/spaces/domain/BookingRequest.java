@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -13,7 +14,7 @@ public final class BookingRequest {
 
     private final BookingRequestId id;
     private final RoomId roomId;
-    private final CommunityId communityId;
+    private CommunityId communityId;
     private final UserId requestedBy;
     private final EventId eventId;
     private Reason reason;
@@ -59,6 +60,28 @@ public final class BookingRequest {
     public static BookingRequest forEvent(UserId requestedBy, CommunityId communityId, RoomId roomId, LocalDate date,
             TimeSlot slot, Reason reason, EventId eventId, LocalDateTime now, Instant at) {
         return create(requestedBy, roomId, communityId, date, slot, reason, null, eventId, now, at);
+    }
+
+    public static BookingRequest forEventSeries(UserId requestedBy, CommunityId communityId, RoomId roomId,
+            List<SeriesOccurrence> occurrences, TimeSlot slot, Reason reason, WeeklyRecurrence recurrence,
+            LocalDateTime now, Instant at) {
+        if (occurrences.isEmpty()) {
+            throw new SpacesFieldInvalid("date", "REQUIRED");
+        }
+        List<SeriesOccurrence> ordered = occurrences.stream()
+                .sorted(Comparator.comparing(SeriesOccurrence::date)).toList();
+        LocalDate first = ordered.get(0).date();
+        if (!first.atTime(slot.start()).isAfter(now)) {
+            throw new SpacesFieldInvalid("startTime", "START_NOT_IN_FUTURE");
+        }
+        List<Booking> bookings = ordered.stream()
+                .map(occurrence -> new Booking(new BookingId(UUID.randomUUID()), occurrence.date(), slot,
+                        BookingStatus.PENDING, occurrence.eventId()))
+                .toList();
+        StatusChange created = new StatusChange(null, null, BookingRequestStatus.PENDING, requestedBy, at);
+        return new BookingRequest(new BookingRequestId(UUID.randomUUID()), roomId, communityId, requestedBy, null,
+                reason, null, first, ordered.get(ordered.size() - 1).date(), slot, recurrence, BookingRequestStatus.PENDING,
+                bookings, List.of(created));
     }
 
     private static BookingRequest create(UserId requestedBy, RoomId roomId, CommunityId communityId, LocalDate date,
@@ -126,8 +149,46 @@ public final class BookingRequest {
         this.rejectionReason = reason;
     }
 
+    public void transferTo(CommunityId newCommunityId, LocalDateTime now) {
+        if (!firstDate.atTime(slot.start()).isAfter(now)) {
+            throw new BookingAlreadyStarted();
+        }
+        this.communityId = Objects.requireNonNull(newCommunityId);
+    }
+
+    public void cancelFromBookingOnBehalfOfEvent(UserId changedBy, BookingId bookingId, LocalDateTime now,
+            Instant at) {
+        requireActive();
+        Booking target = bookings.stream().filter(booking -> booking.id().equals(bookingId)).findFirst()
+                .orElseThrow(BookingRequestNotFound::new);
+        List<Booking> cancellable = bookings.stream()
+                .filter(booking -> !booking.date().isBefore(target.date()) && booking.status().active()
+                        && !booking.hasStarted(now))
+                .toList();
+        if (cancellable.isEmpty()) {
+            throw new BookingAlreadyStarted();
+        }
+        for (Booking booking : cancellable) {
+            history.add(new StatusChange(booking.id(), BookingRequestStatus.valueOf(booking.status().name()),
+                    BookingRequestStatus.CANCELLED, changedBy, at));
+        }
+        bookings.replaceAll(booking -> cancellable.contains(booking)
+                ? booking.withStatus(BookingStatus.CANCELLED) : booking);
+        if (bookings.stream().noneMatch(booking -> booking.status().active())) {
+            cancelRequest(changedBy, at);
+        }
+    }
+
     public void cancel(Actor actor, LocalDateTime now, Instant at) {
         BookingPolicy.requireAccessTo(actor, communityId);
+        cancelNotStarted(actor.userId(), now, at);
+    }
+
+    public void cancelOnBehalfOfEvent(UserId changedBy, LocalDateTime now, Instant at) {
+        cancelNotStarted(changedBy, now, at);
+    }
+
+    private void cancelNotStarted(UserId changedBy, LocalDateTime now, Instant at) {
         requireActive();
         List<Booking> cancellable = bookings.stream()
                 .filter(booking -> booking.status().active() && !booking.hasStarted(now)).toList();
@@ -136,11 +197,19 @@ public final class BookingRequest {
         }
         bookings.replaceAll(booking -> cancellable.contains(booking) ? booking.withStatus(BookingStatus.CANCELLED)
                 : booking);
-        cancelRequest(actor, at);
+        cancelRequest(changedBy, at);
     }
 
     public void cancelBooking(Actor actor, BookingId bookingId, LocalDateTime now, Instant at) {
         BookingPolicy.requireAccessTo(actor, communityId);
+        cancelOneBooking(actor.userId(), bookingId, now, at);
+    }
+
+    public void cancelBookingOnBehalfOfEvent(UserId changedBy, BookingId bookingId, LocalDateTime now, Instant at) {
+        cancelOneBooking(changedBy, bookingId, now, at);
+    }
+
+    private void cancelOneBooking(UserId changedBy, BookingId bookingId, LocalDateTime now, Instant at) {
         requireActive();
         Booking target = bookings.stream().filter(booking -> booking.id().equals(bookingId)).findFirst()
                 .orElseThrow(BookingRequestNotFound::new);
@@ -152,9 +221,9 @@ public final class BookingRequest {
         }
         bookings.replaceAll(booking -> booking.equals(target) ? booking.withStatus(BookingStatus.CANCELLED) : booking);
         history.add(new StatusChange(bookingId, BookingRequestStatus.valueOf(target.status().name()),
-                BookingRequestStatus.CANCELLED, actor.userId(), at));
+                BookingRequestStatus.CANCELLED, changedBy, at));
         if (bookings.stream().noneMatch(booking -> booking.status().active())) {
-            cancelRequest(actor, at);
+            cancelRequest(changedBy, at);
         }
     }
 
@@ -164,8 +233,8 @@ public final class BookingRequest {
         }
     }
 
-    private void cancelRequest(Actor actor, Instant at) {
-        history.add(new StatusChange(null, status, BookingRequestStatus.CANCELLED, actor.userId(), at));
+    private void cancelRequest(UserId changedBy, Instant at) {
+        history.add(new StatusChange(null, status, BookingRequestStatus.CANCELLED, changedBy, at));
         status = BookingRequestStatus.CANCELLED;
     }
 
@@ -177,7 +246,7 @@ public final class BookingRequest {
 
     private void resolve(Actor actor, BookingRequestStatus target, BookingStatus occurrenceTarget, Instant at) {
         bookings.replaceAll(booking -> booking.status() == BookingStatus.PENDING
-                ? new Booking(booking.id(), booking.date(), booking.slot(), occurrenceTarget)
+                ? booking.withStatus(occurrenceTarget)
                 : booking);
         history.add(new StatusChange(null, status, target, actor.userId(), at));
         status = target;

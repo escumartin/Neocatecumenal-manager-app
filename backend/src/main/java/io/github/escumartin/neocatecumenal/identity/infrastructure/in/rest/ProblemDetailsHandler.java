@@ -10,6 +10,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import io.github.escumartin.neocatecumenal.ValidationErrors;
 import io.github.escumartin.neocatecumenal.identity.StaleLockOrderException;
 import io.github.escumartin.neocatecumenal.identity.application.port.in.FieldValidationException;
 import io.github.escumartin.neocatecumenal.identity.application.port.in.UserNotFoundException;
@@ -27,7 +28,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -80,12 +80,7 @@ public class ProblemDetailsHandler implements AuthenticationEntryPoint, AccessDe
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> invalidArguments(MethodArgumentNotValidException exception) {
-        List<Map<String, String>> errors = exception.getBindingResult().getFieldErrors().stream()
-                .map(error -> fieldError(error.getField(), validationCode(error)))
-                .sorted(Comparator.comparing((Map<String, String> error) -> error.get("field"))
-                        .thenComparing(error -> error.get("code")))
-                .toList();
-        return validationFailed(errors);
+        return validationFailed(ValidationErrors.of(exception, Map.of()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -268,17 +263,6 @@ public class ProblemDetailsHandler implements AuthenticationEntryPoint, AccessDe
 
     private static String lastNode(String path) {
         return path.substring(path.lastIndexOf('.') + 1);
-    }
-
-    private static String validationCode(FieldError error) {
-        String constraint = error.getCode();
-        if ("NotNull".equals(constraint)) {
-            return "REQUIRED";
-        }
-        if ("Size".equals(constraint)) {
-            return error.getRejectedValue() instanceof String value && value.isEmpty() ? "REQUIRED" : "TOO_LONG";
-        }
-        return "INVALID_FORMAT";
     }
 
     private ResponseEntity<Map<String, Object>> respond(HttpStatus status, String title, String code) {

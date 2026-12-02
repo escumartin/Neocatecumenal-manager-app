@@ -7,6 +7,7 @@ export default function ManagementRoute() {
     <ManagementMenu
       onOpenUsers={() => router.push('/gestion/usuarios')}
       onOpenRooms={() => router.push('/gestion/salones')}
+      onOpenVenues={() => router.push('/gestion/lugares')}
       onOpenCommunities={() => router.push('/gestion/comunidades')}
       onOpenMembers={() => router.push('/gestion/hermanos')}
     />

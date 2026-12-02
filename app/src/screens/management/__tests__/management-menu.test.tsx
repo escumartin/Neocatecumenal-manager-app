@@ -6,6 +6,7 @@ import { renderWithSession } from '@/screens/auth/support/test-support';
 const noop = {
   onOpenUsers: jest.fn(),
   onOpenRooms: jest.fn(),
+  onOpenVenues: jest.fn(),
   onOpenCommunities: jest.fn(),
   onOpenMembers: jest.fn(),
 };
@@ -19,6 +20,7 @@ describe('management menu', () => {
     await renderWithSession(<ManagementMenu
         onOpenUsers={onOpenUsers}
         onOpenRooms={onOpenRooms}
+        onOpenVenues={jest.fn()}
         onOpenCommunities={onOpenCommunities}
         onOpenMembers={onOpenMembers}
       />, {
@@ -37,6 +39,22 @@ describe('management menu', () => {
     await fireEvent.press(screen.getByRole('button', { name: navigationText.management.members }));
 
     expect(onOpenMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('links an administrator to hotels and restaurants', async () => {
+    const onOpenVenues = jest.fn();
+    await renderWithSession(<ManagementMenu {...noop} onOpenVenues={onOpenVenues} />, { role: 'ADMINISTRATOR' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: navigationText.management.venues }));
+
+    expect(onOpenVenues).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show hotels and restaurants to a moderator', async () => {
+    await renderWithSession(<ManagementMenu {...noop} />, { role: 'MODERATOR' });
+
+    await screen.findByRole('button', { name: navigationText.management.users });
+    expect(screen.queryByRole('button', { name: navigationText.management.venues })).not.toBeOnTheScreen();
   });
 
   it('shows the members row to a moderator', async () => {
@@ -68,7 +86,7 @@ describe('management menu', () => {
     await screen.findByRole('button', { name: navigationText.management.users });
 
     expect(screen.getAllByTestId('list-section-card')).toHaveLength(1);
-    expect(screen.getAllByTestId('list-row-chevron')).toHaveLength(4);
-    expect(screen.getAllByTestId('list-row-icon')).toHaveLength(4);
+    expect(screen.getAllByTestId('list-row-chevron')).toHaveLength(5);
+    expect(screen.getAllByTestId('list-row-icon')).toHaveLength(5);
   });
 });
