@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { ListRow } from '../list-row';
 
 jest.mock('react-native/Libraries/Components/Pressable/Pressable', () => {
@@ -20,4 +21,22 @@ describe('list row on web', () => {
 
     expect(screen.getByTestId('list-row').props['aria-checked']).toBeUndefined();
   });
+
+  it('lets the browser name a pressable row from its visible content', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await render(<ListRow title="Hall" subtitle="Main" accessibilityLabel="Hall, Main" onPress={jest.fn()} />);
+
+    expect(screen.getByTestId('list-row').props.accessibilityLabel).toBeUndefined();
+  });
+
+  it('keeps the explicit label on native', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await render(<ListRow title="Hall" subtitle="Main" onPress={jest.fn()} />);
+
+    expect(screen.getByTestId('list-row').props.accessibilityLabel).toBe('Hall, Main');
+  });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });

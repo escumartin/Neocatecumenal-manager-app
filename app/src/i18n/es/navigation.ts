@@ -7,6 +7,7 @@ export const navigationText = {
     cuenta: 'Cuenta',
   },
   cancel: 'Cancelar',
+  back: 'Volver',
   add: 'Añadir',
   newEvent: 'Nuevo evento',
   event: 'Evento',

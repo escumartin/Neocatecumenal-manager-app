@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useCurrentUser } from '@/hooks/session/use-current-user';
 import { navigationText } from '@/i18n/es/navigation';
 import { navigationFor, type TabName } from '@/lib/auth/navigation-permissions';
+import '@/lib/theme/web-tabs';
 
 const symbols: Record<
   TabName,

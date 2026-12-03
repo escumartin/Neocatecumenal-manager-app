@@ -123,7 +123,7 @@ function ListRow({
       aria-checked={role === 'radio' ? (selected ?? false) : undefined}
       disabled={disabled}
       accessibilityState={role === 'radio' ? { checked: selected ?? false, disabled } : { disabled }}
-      accessibilityLabel={label}
+      accessibilityLabel={Platform.OS === 'web' ? undefined : label}
       accessibilityHint={accessibilityHint}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
