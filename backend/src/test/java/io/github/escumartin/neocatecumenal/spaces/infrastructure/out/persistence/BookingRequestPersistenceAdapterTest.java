@@ -81,11 +81,27 @@ class BookingRequestPersistenceAdapterTest {
     }
 
     @Test
-    void aDeadlockIsNotReportedAsOccupancy() {
-        CannotAcquireLockException deadlock = new CannotAcquireLockException("deadlock", sql("40P01"));
-        when(repository.saveAndFlush(any())).thenThrow(deadlock);
+    void aDeadlockWhileCheckingTheSlotIsReportedAsRoomOccupied() {
+        when(repository.saveAndFlush(any()))
+                .thenThrow(new CannotAcquireLockException("deadlock", sql("40P01")));
 
-        assertThatThrownBy(() -> adapter.save(request)).isSameAs(deadlock);
+        assertThatThrownBy(() -> adapter.save(request)).isInstanceOf(RoomOccupied.class);
+    }
+
+    @Test
+    void aSerializationFailureIsReportedAsRoomOccupied() {
+        when(repository.saveAndFlush(any()))
+                .thenThrow(new CannotAcquireLockException("serialization", sql("40001")));
+
+        assertThatThrownBy(() -> adapter.save(request)).isInstanceOf(RoomOccupied.class);
+    }
+
+    @Test
+    void anUnrelatedLockFailureIsNotReportedAsOccupancy() {
+        CannotAcquireLockException timeout = new CannotAcquireLockException("timeout", sql("55P03"));
+        when(repository.saveAndFlush(any())).thenThrow(timeout);
+
+        assertThatThrownBy(() -> adapter.save(request)).isSameAs(timeout);
     }
 
     @Test
