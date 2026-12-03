@@ -94,7 +94,7 @@ public class ReplaceEventBookingService implements ReplaceEventBooking {
     }
 
     private Optional<ReplaceResult> roomBlocker(UUID eventId, RoomSlot slot) {
-        Optional<Room> found = rooms.findByIdForShare(new RoomId(slot.roomId()));
+        Optional<Room> found = rooms.findByIdForBooking(new RoomId(slot.roomId()));
         if (found.isEmpty()) {
             return Optional.of(new ReplaceResult.RoomUnavailable(RoomUnavailable.Reason.NOT_FOUND));
         }
@@ -113,7 +113,7 @@ public class ReplaceEventBookingService implements ReplaceEventBooking {
     }
 
     private Optional<ReplaceResult> venueBlocker(UUID eventId, VenueDays days) {
-        Optional<Venue> found = venues.findByIdForShare(new VenueId(days.venueId()));
+        Optional<Venue> found = venues.findByIdForBooking(new VenueId(days.venueId()));
         if (found.isEmpty()) {
             return Optional.of(new ReplaceResult.VenueUnavailable(VenueUnavailable.Reason.NOT_FOUND));
         }

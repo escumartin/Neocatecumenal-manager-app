@@ -58,7 +58,7 @@ public class RequestBookingService implements RequestBooking {
         if (!communities.lockForShare(community)) {
             throw new SpacesFieldInvalid("communityId", "COMMUNITY_NOT_FOUND");
         }
-        Room room = rooms.findByIdForShare(roomId).orElseThrow(RoomNotFound::new);
+        Room room = rooms.findByIdForBooking(roomId).orElseThrow(RoomNotFound::new);
         room.requireActive();
         BookingRequest request = BookingRequest.request(actor, room.id(), community, date, slot, reason,
                 recurrence, LocalDateTime.now(clock), clock.instant());

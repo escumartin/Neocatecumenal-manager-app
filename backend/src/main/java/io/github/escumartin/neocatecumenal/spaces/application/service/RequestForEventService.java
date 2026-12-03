@@ -49,7 +49,7 @@ public class RequestForEventService implements BookRoomForEvent {
     @Override
     @Transactional
     public EventBookingResult requestForEvent(EventBookingCommand command) {
-        Optional<Room> found = rooms.findByIdForShare(new RoomId(command.roomId()));
+        Optional<Room> found = rooms.findByIdForBooking(new RoomId(command.roomId()));
         if (found.isEmpty()) {
             return new RoomUnavailable(RoomUnavailable.Reason.NOT_FOUND);
         }
@@ -76,7 +76,7 @@ public class RequestForEventService implements BookRoomForEvent {
     @Override
     @Transactional
     public EventBookingResult requestSeriesForEvents(EventSeriesBookingCommand command) {
-        Optional<Room> found = rooms.findByIdForShare(new RoomId(command.roomId()));
+        Optional<Room> found = rooms.findByIdForBooking(new RoomId(command.roomId()));
         if (found.isEmpty()) {
             return new RoomUnavailable(RoomUnavailable.Reason.NOT_FOUND);
         }

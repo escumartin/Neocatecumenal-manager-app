@@ -162,7 +162,7 @@ class EventBookingServicesTest {
         assertThat(stored.communityId()).isEqualTo(OWN);
         assertThat(stored.firstDate()).isEqualTo(SATURDAY);
         assertThat(stored.lastDate()).isEqualTo(SUNDAY);
-        assertThat(venues.lockedForShare).containsExactly(hotel.id());
+        assertThat(venues.lockedForBooking).containsExactly(hotel.id());
     }
 
     @Test

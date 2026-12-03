@@ -14,7 +14,7 @@ public interface VenueRepository {
 
     Optional<Venue> findByIdForUpdate(VenueId id);
 
-    Optional<Venue> findByIdForShare(VenueId id);
+    Optional<Venue> findByIdForBooking(VenueId id);
 
     List<Venue> findAllById(Collection<VenueId> ids);
 

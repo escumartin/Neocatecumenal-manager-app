@@ -13,7 +13,7 @@ public interface RoomRepository {
 
     Optional<Room> findByIdForUpdate(RoomId id);
 
-    Optional<Room> findByIdForShare(RoomId id);
+    Optional<Room> findByIdForBooking(RoomId id);
 
     List<Room> findAllById(Collection<RoomId> ids);
 

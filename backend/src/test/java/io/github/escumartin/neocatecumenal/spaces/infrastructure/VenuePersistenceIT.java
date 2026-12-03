@@ -109,9 +109,9 @@ class VenuePersistenceIT {
         Venue saved = newVenue(VenueKind.RESTAURANT, "Old mill");
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            assertThat(venues.findByIdForShare(saved.id())).isPresent();
+            assertThat(venues.findByIdForBooking(saved.id())).isPresent();
             assertThat(venues.findByIdForUpdate(saved.id())).isPresent();
-            assertThat(venues.findByIdForShare(new VenueId(UUID.randomUUID()))).isEmpty();
+            assertThat(venues.findByIdForBooking(new VenueId(UUID.randomUUID()))).isEmpty();
         });
     }
 

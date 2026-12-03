@@ -239,7 +239,7 @@ class RoomServicesTest {
         }
 
         @Override
-        public Optional<Room> findByIdForShare(RoomId id) {
+        public Optional<Room> findByIdForBooking(RoomId id) {
             lockedForShare.add(id);
             return Optional.ofNullable(stored.get(id)).map(InMemoryRooms::copy);
         }

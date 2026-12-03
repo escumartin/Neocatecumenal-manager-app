@@ -16,9 +16,9 @@ interface VenueSpringDataRepository extends JpaRepository<VenueEntity, UUID> {
     @Query("select v from VenueEntity v where v.id = :id")
     Optional<VenueEntity> findByIdForUpdate(@Param("id") UUID id);
 
-    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from VenueEntity v where v.id = :id")
-    Optional<VenueEntity> findByIdForShare(@Param("id") UUID id);
+    Optional<VenueEntity> findByIdForBooking(@Param("id") UUID id);
 
     @Query("select v from VenueEntity v where v.active = true order by lower(v.name), v.id")
     List<VenueEntity> findAllActive();

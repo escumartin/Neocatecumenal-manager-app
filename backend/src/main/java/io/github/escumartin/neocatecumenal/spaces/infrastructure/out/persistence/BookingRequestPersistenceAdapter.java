@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BookingRequestPersistenceAdapter implements BookingRequestRepository {
 
     private static final Logger log = LoggerFactory.getLogger(BookingRequestPersistenceAdapter.class);
-    private static final Set<String> SLOT_COLLISION_STATES = Set.of("23P01", "40P01", "40001");
+    private static final String EXCLUSION_VIOLATION = "23P01";
     private static final Sort ORDER = Sort.by("firstDate", "startTime", "createdAt", "id");
 
     private final BookingRequestSpringDataRepository repository;
@@ -69,7 +69,7 @@ public class BookingRequestPersistenceAdapter implements BookingRequestRepositor
 
     private static boolean collidesOnSlot(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql && SLOT_COLLISION_STATES.contains(sql.getSQLState())) {
+            if (cause instanceof SQLException sql && EXCLUSION_VIOLATION.equals(sql.getSQLState())) {
                 return true;
             }
         }

@@ -40,7 +40,7 @@ public class BookVenueForEventService implements BookVenueForEvent {
     @Override
     @Transactional
     public VenueBookingResult bookVenue(VenueBookingCommand command) {
-        Optional<Venue> found = venues.findByIdForShare(new VenueId(command.venueId()));
+        Optional<Venue> found = venues.findByIdForBooking(new VenueId(command.venueId()));
         if (found.isEmpty()) {
             return new VenueUnavailable(VenueUnavailable.Reason.NOT_FOUND);
         }
