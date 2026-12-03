@@ -172,17 +172,17 @@ class RoomPersistenceIT {
     }
 
     @Test
-    void findByIdForShareBlocksWritersButAllowsOtherReaders() {
+    void findByIdForBookingBlocksWritersAndOtherReaders() {
         Room room = newRoom("Main hall");
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
         transaction.executeWithoutResult(status -> {
-            assertThat(rooms.findByIdForShare(room.id())).isPresent();
+            assertThat(rooms.findByIdForBooking(room.id())).isPresent();
 
             assertSqlState(() -> otherConnection.queryForList(
                     "select id from room where id = ? for update nowait", room.id().value()), LOCK_NOT_AVAILABLE);
-            assertThat(otherConnection.queryForList("select id from room where id = ? for share nowait",
-                    room.id().value())).hasSize(1);
+            assertSqlState(() -> otherConnection.queryForList(
+                    "select id from room where id = ? for share nowait", room.id().value()), LOCK_NOT_AVAILABLE);
         });
     }
 
@@ -193,7 +193,7 @@ class RoomPersistenceIT {
 
         transaction.executeWithoutResult(status -> {
             assertThat(rooms.findByIdForUpdate(unknown)).isEmpty();
-            assertThat(rooms.findByIdForShare(unknown)).isEmpty();
+            assertThat(rooms.findByIdForBooking(unknown)).isEmpty();
         });
     }
 

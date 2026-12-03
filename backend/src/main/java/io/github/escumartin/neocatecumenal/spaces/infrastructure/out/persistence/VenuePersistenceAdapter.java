@@ -41,8 +41,8 @@ public class VenuePersistenceAdapter implements VenueRepository {
     }
 
     @Override
-    public Optional<Venue> findByIdForShare(VenueId id) {
-        return repository.findByIdForShare(id.value()).map(VenuePersistenceAdapter::toDomain);
+    public Optional<Venue> findByIdForBooking(VenueId id) {
+        return repository.findByIdForBooking(id.value()).map(VenuePersistenceAdapter::toDomain);
     }
 
     @Override

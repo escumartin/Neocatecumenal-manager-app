@@ -16,7 +16,7 @@ final class InMemoryVenues implements VenueRepository {
 
     final Map<VenueId, Venue> stored = new LinkedHashMap<>();
     final List<VenueId> lockedForUpdate = new ArrayList<>();
-    final List<VenueId> lockedForShare = new ArrayList<>();
+    final List<VenueId> lockedForBooking = new ArrayList<>();
 
     @Override
     public Optional<Venue> findById(VenueId id) {
@@ -30,8 +30,8 @@ final class InMemoryVenues implements VenueRepository {
     }
 
     @Override
-    public Optional<Venue> findByIdForShare(VenueId id) {
-        lockedForShare.add(id);
+    public Optional<Venue> findByIdForBooking(VenueId id) {
+        lockedForBooking.add(id);
         return findById(id);
     }
 

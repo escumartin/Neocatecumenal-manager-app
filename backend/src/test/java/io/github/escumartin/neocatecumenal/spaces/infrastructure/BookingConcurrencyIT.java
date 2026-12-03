@@ -1,6 +1,8 @@
 package io.github.escumartin.neocatecumenal.spaces.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,13 +24,14 @@ import io.github.escumartin.neocatecumenal.identity.domain.Session;
 import io.github.escumartin.neocatecumenal.identity.domain.User;
 import io.github.escumartin.neocatecumenal.identity.domain.UserId;
 import io.github.escumartin.neocatecumenal.identity.domain.UserRole;
+import io.github.escumartin.neocatecumenal.spaces.application.port.out.BookingRequestRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -42,6 +45,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.junit.jupiter.Container;
@@ -77,11 +81,15 @@ class BookingConcurrencyIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @MockitoSpyBean
+    private BookingRequestRepository requests;
+
     private Community communityA;
     private Community communityB;
     private String administrator;
     private String moderatorA;
     private String moderatorB;
+    private String moderatorC;
     private String registered;
     private String roomId;
 
@@ -94,6 +102,7 @@ class BookingConcurrencyIT {
         administrator = bearerFor(UserRole.ADMINISTRATOR, communityA);
         moderatorA = bearerFor(UserRole.MODERATOR, communityA);
         moderatorB = bearerFor(UserRole.MODERATOR, communityB);
+        moderatorC = bearerFor(UserRole.MODERATOR, communityA);
         registered = bearerFor(UserRole.REGISTERED, communityA);
         roomId = createRoom("Main hall");
     }
@@ -132,33 +141,78 @@ class BookingConcurrencyIT {
                 .getStatus();
     }
 
-    @Test
-    void twoSimultaneousRequestsForTheSameSlotLeaveOneActiveBooking() throws Exception {
-        String body = requestJson(roomId, tomorrow(), "18:00", "20:00");
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
+    private List<Integer> submitSimultaneously(List<String> bearers, String body) throws Exception {
+        CyclicBarrier start = new CyclicBarrier(bearers.size());
+        ExecutorService executor = Executors.newFixedThreadPool(bearers.size());
         try {
             List<Future<Integer>> results = new ArrayList<>();
-            for (String bearer : List.of(moderatorA, moderatorB)) {
+            for (String bearer : bearers) {
                 results.add(executor.submit(() -> {
                     start.await();
                     return submit(bearer, body);
                 }));
             }
-            start.countDown();
-
             List<Integer> statuses = new ArrayList<>();
             for (Future<Integer> result : results) {
                 statuses.add(result.get());
             }
-
-            assertThat(statuses).containsExactlyInAnyOrder(201, 409);
+            return statuses;
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private long deadlocks() {
+        jdbc.execute("select pg_stat_force_next_flush()");
+        jdbc.execute("select pg_stat_clear_snapshot()");
+        Long count = jdbc.queryForObject(
+                "select deadlocks from pg_stat_database where datname = current_database()", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    private void clearBookings() {
+        jdbc.execute("truncate booking_status_change, booking, booking_request cascade");
+    }
+
+    @Test
+    void twoSimultaneousRequestsForTheSameSlotLeaveOneActiveBooking() throws Exception {
+        String body = requestJson(roomId, tomorrow(), "18:00", "20:00");
+
+        List<Integer> statuses = submitSimultaneously(List.of(moderatorA, moderatorB), body);
+
+        assertThat(statuses).containsExactlyInAnyOrder(201, 409);
         assertThat(jdbc.queryForObject("select count(*) from booking where status in ('PENDING', 'APPROVED')",
                 Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from booking_request", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void repeatedRacesForTheSameSlotNeverDeadlock() throws Exception {
+        long before = deadlocks();
+        String body = requestJson(roomId, tomorrow(), "18:00", "20:00");
+
+        for (int round = 0; round < 15; round++) {
+            clearBookings();
+            List<Integer> statuses = submitSimultaneously(List.of(moderatorA, moderatorB, moderatorC), body);
+            assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409);
+        }
+
+        assertThat(deadlocks()).as("deadlocks detected by PostgreSQL (40P01)").isEqualTo(before);
+    }
+
+    @Test
+    void requestsThatBothPassTheConflictCheckAreSerializedWithoutDeadlock() throws Exception {
+        doReturn(List.of()).when(requests).findConflicts(any(), any(), any());
+        long before = deadlocks();
+        String body = requestJson(roomId, tomorrow(), "18:00", "20:00");
+
+        for (int round = 0; round < 15; round++) {
+            clearBookings();
+            List<Integer> statuses = submitSimultaneously(List.of(moderatorA, moderatorB, moderatorC), body);
+            assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409);
+        }
+
+        assertThat(deadlocks()).as("deadlocks detected by PostgreSQL (40P01)").isEqualTo(before);
     }
 
     @Test

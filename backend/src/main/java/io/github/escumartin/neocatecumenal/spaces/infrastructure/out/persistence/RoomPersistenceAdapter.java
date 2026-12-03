@@ -40,8 +40,8 @@ public class RoomPersistenceAdapter implements RoomRepository {
     }
 
     @Override
-    public Optional<Room> findByIdForShare(RoomId id) {
-        return repository.findByIdForShare(id.value()).map(RoomPersistenceAdapter::toDomain);
+    public Optional<Room> findByIdForBooking(RoomId id) {
+        return repository.findByIdForBooking(id.value()).map(RoomPersistenceAdapter::toDomain);
     }
 
     @Override
