@@ -36,6 +36,13 @@ echo "<html><body>web de prueba</body></html>" >"$work/web/index.html"
 mkdir -p "$work/web/_expo/static/js"
 echo "console.log('asset de prueba')" >"$work/web/_expo/static/js/app-test.js"
 mkdir -p "$work/web/assets"
+for _ in $(seq 1 200); do
+  echo "const compressible = 'asset de prueba compresible';"
+done >"$work/web/_expo/static/js/big-test.js"
+for _ in $(seq 1 200); do
+  echo ".compressible { color: red; }"
+done >"$work/web/_expo/static/js/big-test.css"
+head -c 3000 /dev/zero | tr '\0' 'a' >"$work/web/assets/big-test.png"
 echo "<html><body>web de prueba</body></html>" >"$work/web/assets/real.html"
 chmod -R a+rX "$work/web"
 chmod 755 "$work"
@@ -202,6 +209,24 @@ long_cache_only_on_static_assets() {
     && ! header_value_contains / Cache-Control "max-age=31536000" \
     && ! header_value_contains /privacy Cache-Control "max-age=31536000" \
     && ! header_value_contains /communities/x Cache-Control "max-age=31536000"
+}
+
+static_text_assets_are_gzipped() {
+  local path output
+  for path in /_expo/static/js/big-test.js /_expo/static/js/big-test.css; do
+    output="$(request "$untrusted_peer" "$path" "Accept-Encoding: gzip")"
+    grep -qi "^ *Content-Encoding: gzip" <<<"$output" \
+      && grep -qi "^ *Vary: Accept-Encoding" <<<"$output" || return 1
+  done
+}
+
+binaries_and_small_responses_are_not_gzipped() {
+  ! grep -qi "^ *Content-Encoding:" <<<"$(request "$untrusted_peer" /assets/big-test.png "Accept-Encoding: gzip")" \
+    && ! grep -qi "^ *Content-Encoding:" <<<"$(request "$untrusted_peer" /_expo/static/js/app-test.js "Accept-Encoding: gzip")"
+}
+
+gzip_is_opt_in_per_request() {
+  ! grep -qi "^ *Content-Encoding:" <<<"$(request "$untrusted_peer" /_expo/static/js/big-test.js)"
 }
 
 header_value_contains() {
@@ -390,6 +415,9 @@ check "las rutas de /api/ con extensión llegan al backend" api_paths_with_exten
 check "el 404 de un fichero oculto conserva las cabeceras de seguridad" error_pages_for_hidden_files_keep_security_headers
 check "el access_log no contiene IP, consulta ni Authorization" access_log_is_free_of_personal_data
 check "la configuración de nginx pasa nginx -t" edge_config_is_valid_for_nginx
+check "los JS y CSS estáticos se sirven comprimidos con gzip" static_text_assets_are_gzipped
+check "los binarios y las respuestas pequeñas no se comprimen" binaries_and_small_responses_are_not_gzipped
+check "sin Accept-Encoding la respuesta no va comprimida" gzip_is_opt_in_per_request
 check "la configuración declara el límite de peticiones de /api/news" news_config_declares_the_public_rate_limit
 check "una petición a /api/news dentro del burst llega al backend" news_requests_within_the_burst_reach_the_backend
 check "una ráfaga a /api/news devuelve 429" news_burst_is_rejected_with_429

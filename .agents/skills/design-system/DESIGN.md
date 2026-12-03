@@ -26,7 +26,7 @@ Defined as CSS variables in `global.css`, consumed by NativeWind through `tailwi
 | card-foreground | #141413 | #FAF9F5 | text on card |
 | muted | #EFE9DE | #252320 | quiet surfaces, tabs |
 | muted-foreground | #5F5C55 | #A8A59D | secondary text |
-| primary | #A9583E | #E08A6B | main action, links |
+| primary | #9A4F36 | #E08A6B | main action, links |
 | primary-foreground | #FFFFFF | #181715 | text on primary |
 | secondary | #EFE9DE | #252320 | secondary action |
 | secondary-foreground | #141413 | #FAF9F5 | text on secondary |
@@ -34,7 +34,7 @@ Defined as CSS variables in `global.css`, consumed by NativeWind through `tailwi
 | accent-foreground | #141413 | #FAF9F5 | text on accent |
 | border | #D9D1C3 | #3A3733 | decorative dividers |
 | input | #8A8579 | #7A766D | control outlines (3:1) |
-| ring | #A9583E | #E08A6B | focus indicator |
+| ring | #9A4F36 | #E08A6B | focus indicator |
 | destructive | #B3261E | #F2877F | delete, errors |
 | destructive-foreground | #FFFFFF | #181715 | text on destructive |
 | success | #2E6B45 | #6FCF8E | confirmed, paid |
@@ -45,7 +45,10 @@ Measured contrast (WCAG), light / dark. All pass AA (4.5:1 text, 3:1 controls).
 | Pair | Light | Dark |
 |---|---|---|
 | foreground / background | 17.5 | 17.0 |
-| primary-foreground / primary | 5.1 | 6.8 |
+| primary-foreground / primary | 5.9 | 6.8 |
+| primary / background | 5.6 | 6.8 |
+| primary / card | 5.2 | 6.4 |
+| primary / accent | 4.5 | 5.0 |
 | destructive-foreground / destructive | 6.5 | 7.3 |
 | input / background (control outline, 3:1) | 3.5 | 4.0 |
 | muted-foreground / background | 6.3 | 7.3 |
@@ -98,7 +101,7 @@ Components are copied into `components/ui/` and restyled only through the tokens
 | Input / Textarea | min height 52, input border 1.5 px, label above (never placeholder-only), error text with icon under field |
 | Select, Checkbox, Radio, Switch | hit area 48 minimum, visible label, selected state shows check icon |
 | Card | `card` surface, `lg` radius, 16-24 padding, hairline border, no nested cards |
-| Tabs / bottom nav | max 5 items, icon + text label always, active uses `accent` surface and primary text |
+| Tabs / bottom nav | max 5 items, icon + text label always, active uses `primary` surface and `primary-foreground` text, inactive uses `foreground` text on `muted` (web: `src/lib/theme/web-tabs.css`, 48 px targets, bar in the page flow, never floating over the screen title) |
 | Dialog / Alert dialog | for destructive confirmation only; forms open as `formSheet` routes (`formSheetOptions`: new booking, new event, new and edit user), not as dialogs; the other forms are screens inside their tab stack |
 | Badge (`StatusBadge`) | body-strong 18 px, icon plus text, colour from success/warning/destructive, neutral for muted states; never colour alone |
 | ListSection | grouped list: `card` surface, `lg` radius, hairline border, optional header above and muted footer below, both 18 px body text |

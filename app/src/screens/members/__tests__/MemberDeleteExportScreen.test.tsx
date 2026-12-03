@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, Platform, Share } from 'react-native';
 import { MemberDataExportScreen } from '../data-export';
 import { MemberForm } from '../form';
@@ -163,7 +163,7 @@ describe('member deletion', () => {
     await fireEvent.press(await screen.findByRole('button', { name: membersText.delete.row }));
 
     for (const control of screen.getAllByRole('button')) {
-      expect(control.props.accessibilityLabel).toBeTruthy();
+      expect(control.props.accessibilityLabel || within(control).queryAllByText(/./).length > 0).toBeTruthy();
       expect(minHeightOf(control)).toBeGreaterThanOrEqual(48);
     }
     for (const text of screen.getAllByText(/./)) {

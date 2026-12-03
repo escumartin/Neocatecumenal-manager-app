@@ -11,7 +11,7 @@ const light: ThemeColors = {
   card: '#F5F0E8',
   text: '#141413',
   border: '#D9D1C3',
-  primary: '#A9583E',
+  primary: '#9A4F36',
 };
 
 const dark: ThemeColors = {

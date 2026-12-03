@@ -1,0 +1,47 @@
+:root {
+  --expo-router-tabs-background-color: var(--muted);
+  --expo-router-tabs-text-color: var(--foreground);
+  --expo-router-tabs-text-hover-opacity: 1;
+  --expo-router-tabs-active-text-color: var(--primary-foreground);
+  --expo-router-tabs-active-background-color: var(--primary);
+  --expo-router-tabs-tab-outline-color: var(--ring);
+  --expo-router-tabs-font-size: 16px;
+  --expo-router-tabs-font-weight: 600;
+}
+
+[role="tablist"][aria-label="Main"] {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  min-height: 56px;
+  border-radius: 0;
+  padding: 4px;
+  gap: 2px;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+[role="tablist"][aria-label="Main"] [role="tab"] {
+  flex: 1 0 auto;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 4px;
+  border-radius: 10px;
+}
+
+@media (min-width: 768px) {
+  [role="tablist"][aria-label="Main"] {
+    width: fit-content;
+    max-width: 640px;
+    margin: 8px auto;
+    border-radius: 14px;
+    justify-content: center;
+  }
+
+  [role="tablist"][aria-label="Main"] [role="tab"] {
+    flex: 0 0 auto;
+    padding: 0 16px;
+  }
+}
