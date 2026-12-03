@@ -39,7 +39,7 @@ Cliente Expo + Expo Router + TypeScript + NativeWind + React Native Reusables. P
 10. **PRs con automerge.** Con los gates locales en verde, el asistente hace commit y push sin pedir OK, crea la PR y la mergea él mismo en cuanto sus checks están en verde, incluida la revisión automática, que falla con hallazgos bloqueantes o altos, y después actualiza `master` en local. Sustituye aquí a las reglas globales «espera mi OK antes de commitear» y «las PRs las mergeo yo».
 11. **Migraciones compatibles.** Una migración Flyway debe funcionar con la versión anterior del backend (la vuelta atrás de `neocat-update` la reutiliza): añadir antes de usar, quitar en un despliegue posterior.
 12. **Contrato aditivo.** Los cambios de `api/` solo añaden; si uno rompe a las apps ya publicadas, se sube `MINIMUM_APP_VERSION` en el mismo cambio.
-13. **Supresiones y copias.** Al cambiar columnas de `identity`, `community`, `agenda` o `spaces`, revisa `deploy/sql/apply-erasures.sql` y `deploy/tests/test-restore.sh`: la restauración reaplica las supresiones con esas columnas. Tablas nuevas de la 007: [data-model.md](specs/007-agenda-eventos/data-model.md).
+13. **Supresiones y copias.** Al cambiar columnas de `identity`, `community`, `agenda` o `spaces`, revisa `deploy/sql/apply-erasures.sql` y `deploy/tests/test-restore.sh`: la restauración reaplica las supresiones con esas columnas. Tablas nuevas de la 007: [data-model.md](specs/007-agenda-eventos/data-model.md). Tabla nueva de la 008: [data-model.md](specs/008-noticias/data-model.md); `news` no guarda usuarios y queda fuera de `apply-erasures.sql`.
 
 ## Al empezar
 

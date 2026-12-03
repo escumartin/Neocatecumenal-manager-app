@@ -2,8 +2,8 @@ import { View } from 'react-native';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { bookingsText } from '@/i18n/es/bookings';
-import { fieldHint } from './field-hint';
-import { FieldProblem } from './field-problem';
+import { fieldHint } from '@/components/ui/field-hint';
+import { FieldProblem } from '@/components/ui/field-problem';
 
 export const REASON_MAX_LENGTH = 500;
 

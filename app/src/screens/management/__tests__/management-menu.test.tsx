@@ -9,6 +9,7 @@ const noop = {
   onOpenVenues: jest.fn(),
   onOpenCommunities: jest.fn(),
   onOpenMembers: jest.fn(),
+  onOpenBookings: jest.fn(),
 };
 
 describe('management menu', () => {
@@ -23,6 +24,7 @@ describe('management menu', () => {
         onOpenVenues={jest.fn()}
         onOpenCommunities={onOpenCommunities}
         onOpenMembers={onOpenMembers}
+        onOpenBookings={jest.fn()}
       />, {
       role: 'ADMINISTRATOR',
     });
@@ -86,7 +88,22 @@ describe('management menu', () => {
     await screen.findByRole('button', { name: navigationText.management.users });
 
     expect(screen.getAllByTestId('list-section-card')).toHaveLength(1);
-    expect(screen.getAllByTestId('list-row-chevron')).toHaveLength(5);
-    expect(screen.getAllByTestId('list-row-icon')).toHaveLength(5);
+    expect(screen.getAllByTestId('list-row-chevron')).toHaveLength(6);
+    expect(screen.getAllByTestId('list-row-icon')).toHaveLength(6);
+  });
+
+  it.each(['MODERATOR', 'ADMINISTRATOR'] as const)('links %s to the bookings', async (role) => {
+    const onOpenBookings = jest.fn();
+    await renderWithSession(<ManagementMenu {...noop} onOpenBookings={onOpenBookings} />, { role });
+
+    await fireEvent.press(await screen.findByRole('button', { name: navigationText.management.bookings }));
+
+    expect(onOpenBookings).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not link a registered user to the bookings', async () => {
+    await renderWithSession(<ManagementMenu {...noop} />, { role: 'REGISTERED' });
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: navigationText.management.bookings })).toBeNull());
   });
 });

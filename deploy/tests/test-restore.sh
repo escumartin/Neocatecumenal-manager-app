@@ -29,6 +29,8 @@ eucharist_event="00000000-0000-0000-0000-000000000523"
 hotel_event="00000000-0000-0000-0000-000000000524"
 hotel_venue="00000000-0000-0000-0000-000000000531"
 hotel_booking="00000000-0000-0000-0000-000000000541"
+community_news="00000000-0000-0000-0000-000000000551"
+parish_news="00000000-0000-0000-0000-000000000552"
 legacy_member="00000000-0000-0000-0000-0000000000db"
 legacy_erasure="00000000-0000-0000-0000-000000000b11"
 
@@ -75,6 +77,7 @@ seed_database() {
   seed_marriages_and_used_draws
   sql "update community set responsible_member_id = '$member_responsible' where id = '$community_1'" >/dev/null
   seed_spaces_and_agenda
+  seed_news
   sql "insert into community_contact_consent (id, member_id, field, decision, channel, recorded_by_user_id, recorder_role, notice_given, recorded_at) values
          ('00000000-0000-0000-0000-0000000000f1', '$member_deleted', 'MOBILE', 'GRANTED', 'VERBAL', '$user_kept', 'MODERATOR', true, now())" >/dev/null
   sql "insert into community_erasure (id, member_id, field, erased_at) values
@@ -130,6 +133,12 @@ seed_eucharist_and_hotel() {
          ('$hotel_booking', '$hotel_venue', '$community_1', '$hotel_event', current_date + 20, current_date + 21, 'CONFIRMED', 0, now())" >/dev/null
   sql "insert into event (id, community_id, type, title, event_date, end_date, venue_id, venue_kind, venue_booking_id, created_by, created_at) values
          ('$hotel_event', '$community_1', 'CONVIVENCE', 'Convivencia ficticia', current_date + 20, current_date + 21, '$hotel_venue', 'HOTEL', '$hotel_booking', '$user_erased', now())" >/dev/null
+}
+
+seed_news() {
+  sql "insert into news (id, author_community_id, title, body, published_at, edited_at, version) values
+         ('$community_news', '$community_1', 'Noticia ficticia de comunidad', 'Cuerpo ficticio de comunidad', now() - interval '2 days', now() - interval '1 day', 1),
+         ('$parish_news', null, 'Noticia ficticia de parroquia', 'Cuerpo ficticio de parroquia', now() - interval '3 days', null, 0)" >/dev/null
 }
 
 erase_after_backup() {
@@ -235,6 +244,17 @@ erasures_script_needs_no_change_for_the_new_tables() {
   ! grep -qE 'venue|event_participant' "$deploy/sql/apply-erasures.sql"
 }
 
+restored_database_keeps_the_news() {
+  local db="$1"
+  [ "$(restored "select count(*) from news" "$db")" = "2" ] \
+    && [ "$(restored "select count(*) from news where id = '$community_news' and author_community_id = '$community_1' and version = 1 and edited_at is not null" "$db")" = "1" ] \
+    && [ "$(restored "select count(*) from news where id = '$parish_news' and author_community_id is null and version = 0 and edited_at is null" "$db")" = "1" ]
+}
+
+erasures_script_does_not_touch_the_news() {
+  ! grep -qE '\bnews\b' "$deploy/sql/apply-erasures.sql"
+}
+
 restored_database_has_no_sessions() {
   [ "$(restored "select count(*) from identity_session" "$1")" = "0" ]
 }
@@ -327,6 +347,8 @@ check "la base restaurada reaplica usuario, hermano con cascada, campo de contac
 check "la base restaurada anonimiza creador de evento, solicitante y autor de cambios de reserva" restored_database_anonymizes_spaces_and_agenda neocat_restore_one
 check "la base restaurada conserva la Eucaristía con participantes, el hotel y su reserva, con el creador anonimizado" restored_database_keeps_eucharist_and_hotel_booking neocat_restore_one
 check "apply-erasures.sql no necesita cambios para las tablas nuevas de agenda y salones" erasures_script_needs_no_change_for_the_new_tables
+check "la base restaurada conserva la noticia de comunidad y la de parroquia con sus fechas y versión" restored_database_keeps_the_news neocat_restore_one
+check "apply-erasures.sql no menciona las noticias" erasures_script_does_not_touch_the_news
 check "las filas anteriores a la copia no se reaplican" member_exists neocat_restore_one "$member_old_erasure"
 check "identity_session queda vacía en la base restaurada" restored_database_has_no_sessions neocat_restore_one
 check "las filas aplicadas se copian a la base restaurada" restored_database_keeps_the_applied_rows neocat_restore_one
@@ -340,6 +362,7 @@ check "la restauración desde la copia más reciente reaplica las mismas supresi
 check "la base restaurada quita matrimonio y rastro de repartos del hermano borrado y del anonimizado" restored_database_clears_marriages_and_used_draws neocat_restore_one
 check "la restauración desde la copia más reciente quita matrimonio y rastro de repartos" restored_database_clears_marriages_and_used_draws neocat_restore_two
 check "la restauración desde la copia más reciente anonimiza agenda y salones" restored_database_anonymizes_spaces_and_agenda neocat_restore_two
+check "la restauración desde la copia más reciente conserva las noticias" restored_database_keeps_the_news neocat_restore_two
 check "la restauración desde la copia más reciente conserva la Eucaristía y la reserva del hotel" restored_database_keeps_eucharist_and_hotel_booking neocat_restore_two
 check "con el volumen de datos vacío, restaurar latest en la base de producción la deja en servicio" recovery_into_the_empty_production_database
 check "una copia anterior a V9 se restaura sin error y reaplica las supresiones de siempre" legacy_backup_restores_with_the_usual_erasures

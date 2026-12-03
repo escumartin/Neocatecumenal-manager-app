@@ -23,7 +23,7 @@ export function SessionGuard({ children }: { children: ReactNode }) {
   }
 
   if (status === 'anonymous') {
-    return <Redirect href="/login" />;
+    return <Redirect href="/inicio" />;
   }
 
   const pendingRoute = me ? routeForPendingSteps(me.pendingSteps) : null;

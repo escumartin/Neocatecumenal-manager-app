@@ -1,6 +1,8 @@
 package io.github.escumartin.neocatecumenal.community.application.service;
 
+import io.github.escumartin.neocatecumenal.community.CommunityDeleted;
 import io.github.escumartin.neocatecumenal.community.application.port.in.DeleteCommunity;
+import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityEvents;
 import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityHistory;
 import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityRepository;
 import io.github.escumartin.neocatecumenal.community.application.port.out.IdentityCommunityCatalog;
@@ -23,14 +25,16 @@ public class DeleteCommunityService implements DeleteCommunity {
     private final UserDirectory users;
     private final CommunityHistory history;
     private final IdentityCommunityCatalog catalog;
+    private final CommunityEvents events;
 
     public DeleteCommunityService(CommunityRepository communities, MemberRepository members, UserDirectory users,
-            CommunityHistory history, IdentityCommunityCatalog catalog) {
+            CommunityHistory history, IdentityCommunityCatalog catalog, CommunityEvents events) {
         this.communities = communities;
         this.members = members;
         this.users = users;
         this.history = history;
         this.catalog = catalog;
+        this.events = events;
     }
 
     @Override
@@ -42,6 +46,7 @@ public class DeleteCommunityService implements DeleteCommunity {
         community.checkDeletable(members.countIn(id), users.usersOf(id).size(), history.hasHistory(id));
         communities.delete(id);
         catalog.remove(id);
+        events.publish(new CommunityDeleted(id.value()));
         log.atInfo().addKeyValue("communityId", id.value()).log("Comunidad borrada");
     }
 }

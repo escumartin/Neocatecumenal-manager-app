@@ -33,6 +33,8 @@ seed_eucharist_event="00000000-0000-0000-0000-000000000523"
 seed_hotel_event="00000000-0000-0000-0000-000000000524"
 seed_hotel_venue="00000000-0000-0000-0000-000000000531"
 seed_hotel_booking="00000000-0000-0000-0000-000000000541"
+seed_community_news="00000000-0000-0000-0000-000000000551"
+seed_parish_news="00000000-0000-0000-0000-000000000552"
 
 work="$(mktemp -d)"
 export NEOCAT_HOME="$work/home"
@@ -184,6 +186,10 @@ seed_agenda_data() {
     && sql "insert into event (id, community_id, type, title, event_date, end_date, venue_id, venue_kind, venue_booking_id, created_by, created_at) values ('$seed_hotel_event', '$seed_community', 'CONVIVENCE', 'Convivencia ficticia', current_date + 20, current_date + 21, '$seed_hotel_venue', 'HOTEL', '$seed_hotel_booking', '$seed_user', now())"
 }
 
+seed_news_data() {
+  sql "insert into news (id, author_community_id, title, body, published_at, edited_at, version) values ('$seed_community_news', '$seed_community', 'Noticia ficticia de comunidad', 'Cuerpo ficticio de comunidad', now() - interval '2 days', null, 0), ('$seed_parish_news', null, 'Noticia ficticia de parroquia', 'Cuerpo ficticio de parroquia', now() - interval '3 days', null, 0)"
+}
+
 stack_is_up() {
   BACKEND_IMAGE="$backend_base" WEB_IMAGE="$web_base" compose up -d --wait --wait-timeout 240
 }
@@ -258,16 +264,27 @@ previous_release_starts_on_the_new_schema() {
     && [ "$(sql "select count(*) from flyway_schema_history where version in ('11', '12') and success")" = "2" ]
 }
 
+previous_release_runs_with_the_news_table_in_place() {
+  [ "$(sql "select count(*) from flyway_schema_history where version = '14' and success")" = "1" ] \
+    && [ "$(sql "select count(*) from news")" = "2" ]
+}
+
+previous_release_does_not_expose_the_news() {
+  [ "$(api_status /api/news)" = "404" ] \
+    && [ "$(api_status "/api/news/$seed_community_news")" = "404" ] \
+    && [ "$(sql "select count(*) from news")" = "2" ]
+}
+
+new_release_serves_the_news() {
+  [ "$(api_status /api/news)" = "200" ] \
+    && [ "$(api_status "/api/news/$seed_parish_news")" = "200" ] \
+    && [ "$(api_status "/api/news/$seed_community_news")" = "200" ]
+}
+
 previous_release_serves_the_rest() {
   [ "$(curl -s -o /dev/null -w '%{http_code}' "$base_url/api/health")" = "200" ] \
     && [ "$(api_status /api/rooms)" = "200" ] \
     && [ "$(api_status "/api/events/$seed_word_event")" = "200" ]
-}
-
-previous_release_fails_only_on_the_new_event_types() {
-  [ "$(api_status "/api/events/$seed_eucharist_event")" = "500" ] \
-    && [ "$(api_status "/api/events/$seed_hotel_event")" = "500" ] \
-    && [ "$(api_status /api/rooms)" = "200" ]
 }
 
 new_release_returns_over_the_same_data() {
@@ -447,10 +464,13 @@ check "apply sin cambios no recrea el contenedor" apply_without_changes_keeps_th
 check "una imagen nueva queda en current.env y la anterior en previous.env como :previous" apply_new_image_switches_and_records_previous
 check "/api/compatibility muestra el commit desplegado" compatibility_shows_the_deployed_commit
 check "los datos sintéticos de agenda con Eucaristía, hotel y reserva se siembran" seed_agenda_data
-check "el backend anterior arranca sano sobre V11 y V12" previous_release_starts_on_the_new_schema
+check "los datos sintéticos de noticias de comunidad y de parroquia se siembran con la versión nueva" seed_news_data
+check "el backend anterior arranca sano sobre el esquema nuevo" previous_release_starts_on_the_new_schema
 check "el backend anterior sirve salones, salud y los eventos de siempre" previous_release_serves_the_rest
-check "con el backend anterior solo falla el detalle de los tipos nuevos" previous_release_fails_only_on_the_new_event_types
+check "con el backend anterior la tabla news existe con V14 aplicada y sus dos noticias" previous_release_runs_with_the_news_table_in_place
+check "el backend anterior no expone las noticias y no las altera" previous_release_does_not_expose_the_news
 check "la versión nueva vuelve a servir sobre los mismos datos" new_release_returns_over_the_same_data
+check "la versión nueva sirve las noticias sembradas" new_release_serves_the_news
 check "una migración rota deja la versión anterior atendiendo, sale con ≠ 0 y hace ping /fail" broken_migration_keeps_the_running_version
 check "una ejecución correcta posterior vuelve a verde" later_correct_run_is_green_again
 check "una imagen que migra pero no llega a healthy vuelve sola a previous.env" unhealthy_image_rolls_back_by_itself

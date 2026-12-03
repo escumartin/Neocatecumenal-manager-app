@@ -142,4 +142,51 @@ class ArchitectureTest {
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }
+
+    @Test
+    void newsDomainDoesNotDependOnFrameworks() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.news.domain..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.persistence..",
+                        "com.fasterxml..", "tools.jackson..")
+                .check(CLASSES);
+    }
+
+    @Test
+    void newsUsesIdentityAndCommunityOnlyThroughTheirRootPackages() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.news..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "io.github.escumartin.neocatecumenal.identity.domain..",
+                        "io.github.escumartin.neocatecumenal.identity.application..",
+                        "io.github.escumartin.neocatecumenal.identity.infrastructure..",
+                        "io.github.escumartin.neocatecumenal.community.domain..",
+                        "io.github.escumartin.neocatecumenal.community.application..",
+                        "io.github.escumartin.neocatecumenal.community.infrastructure..")
+                .check(CLASSES);
+    }
+
+    @Test
+    void newsDoesNotDependOnOtherContexts() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.news..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "io.github.escumartin.neocatecumenal.agenda..",
+                        "io.github.escumartin.neocatecumenal.spaces..",
+                        "io.github.escumartin.neocatecumenal.groups..")
+                .check(CLASSES);
+    }
+
+    @Test
+    void communityDoesNotImportNews() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.community..")
+                .should().dependOnClassesThat().resideInAPackage("io.github.escumartin.neocatecumenal.news..")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void newsPersistsOnlyThroughItsPersistenceAdapter() {
+        noClasses().that().resideInAPackage("io.github.escumartin.neocatecumenal.news..")
+                .and().resideOutsideOfPackage("io.github.escumartin.neocatecumenal.news.infrastructure.out.persistence..")
+                .should().dependOnClassesThat().resideInAnyPackage("jakarta.persistence..", "org.springframework.data..")
+                .check(CLASSES);
+    }
 }

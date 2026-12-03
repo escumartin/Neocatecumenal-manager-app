@@ -321,6 +321,43 @@ access_log_masks_any_number_of_identifiers() {
   done
 }
 
+news_burst_statuses() {
+  docker run --rm --network "$ingress_network" --ip "$untrusted_peer" --entrypoint sh "$nginx_image" \
+    -c "for i in \$(seq 1 60); do wget -S -O /dev/null 'http://edge:8080$1' 2>&1 | grep -m1 -oE 'HTTP/1\\.[01] [0-9]+' | grep -oE '[0-9]+\$'; done"
+}
+
+news_config_declares_the_public_rate_limit() {
+  grep -q 'limit_req_zone \$binary_remote_addr zone=news_public:10m rate=10r/s;' "$deploy/edge/nginx.conf" \
+    && grep -q 'limit_req zone=news_public burst=20 nodelay;' "$deploy/edge/nginx.conf" \
+    && grep -q 'limit_req_status 429;' "$deploy/edge/nginx.conf"
+}
+
+news_burst_is_rejected_with_429() {
+  local statuses
+  statuses="$(news_burst_statuses /api/news)"
+  grep -q '^429$' <<<"$statuses"
+}
+
+news_detail_burst_is_rejected_with_429() {
+  local statuses
+  statuses="$(news_burst_statuses /api/news/4d77fe61-bf8b-4a8d-b4d7-d054ce7647e1)"
+  grep -q '^429$' <<<"$statuses"
+}
+
+news_requests_within_the_burst_reach_the_backend() {
+  grep -q "xff=" <<<"$(request "$untrusted_peer" /api/news)"
+}
+
+other_api_paths_are_not_rate_limited() {
+  local statuses
+  statuses="$(news_burst_statuses /api/health)"
+  grep -q '^200$' <<<"$statuses" && ! grep -q '^429$' <<<"$statuses"
+}
+
+edge_config_is_valid_for_nginx() {
+  docker exec "$edge_name" nginx -t >/dev/null 2>&1
+}
+
 check "edge arranca con solo lectura, sin capacidades y como usuario sin privilegios" wait_for_edge
 
 check "/actuator/** devuelve 404" actuator_is_hidden
@@ -352,5 +389,11 @@ check "los ficheros con extensión inexistentes devuelven 404 y no la web" missi
 check "las rutas de /api/ con extensión llegan al backend" api_paths_with_extension_reach_the_backend
 check "el 404 de un fichero oculto conserva las cabeceras de seguridad" error_pages_for_hidden_files_keep_security_headers
 check "el access_log no contiene IP, consulta ni Authorization" access_log_is_free_of_personal_data
+check "la configuración de nginx pasa nginx -t" edge_config_is_valid_for_nginx
+check "la configuración declara el límite de peticiones de /api/news" news_config_declares_the_public_rate_limit
+check "una petición a /api/news dentro del burst llega al backend" news_requests_within_the_burst_reach_the_backend
+check "una ráfaga a /api/news devuelve 429" news_burst_is_rejected_with_429
+check "una ráfaga al detalle /api/news/<id> devuelve 429" news_detail_burst_is_rejected_with_429
+check "el resto de /api/ no tiene límite de peticiones" other_api_paths_are_not_rate_limited
 
 finish

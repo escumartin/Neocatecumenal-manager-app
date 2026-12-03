@@ -57,6 +57,8 @@ Qué hace cada orden, sus disparos y salidas: [operations.md § 5](../specs/004-
   - `GET /api/events/{id}` de una Eucaristía, un Paso o un evento con lugar responde `500`;
   - con `MINIMUM_APP_VERSION=1.1.0` la app 1.1.0 llama a `GET /api/events`, `PUT` y `DELETE /api/events/{id}` y `/api/venues`, que el backend anterior no tiene;
   - su guardia de borrado de comunidad no cuenta `event_participant` ni `venue_booking`: no borrar comunidades durante la vuelta atrás.
+- Versión 1.2.0 (noticias): contrato aditivo, `MINIMUM_APP_VERSION` sigue en 1.1.0 y la app 1.1.0 funciona igual sin ver noticias ([R11](../specs/008-noticias/research.md#r11-contrato-aditivo-y-versión-mínima-de-la-app)). Orden en § 9.
+- Vuelta atrás desde 1.2.0 al backend 0.7.0: arranca con `V14` aplicada y sirve lo demás; la tabla `news` queda sin uso y se recupera al volver a la versión nueva ([R12](../specs/008-noticias/research.md#r12-migración-compatible)).
 
 ## 6. Restauración
 
@@ -86,6 +88,7 @@ Comprobaciones, periodos y quién hace ping: [operations.md § 7](../specs/004-d
 - Cambio solo de JavaScript: workflow `Mobile update`, canal `production`, con mensaje; llega al móvil en menos de 1 h. Solo funciona con `updates.url` real en `app/app.json`, que escribe `eas init`; con el marcador actual falla.
 - Cambio de contrato incompatible: subir `MINIMUM_APP_VERSION` en `.env` y desplegar; las apps por debajo muestran la pantalla de actualización. Si el contrato solo crece de forma aditiva, no hace falta (R11).
 - Versión 1.1.0: el contrato de eventos rompe a la app 1.0.0 ([R13](../specs/007-agenda-eventos/research.md#r13-contrato-evolución-en-el-sitio-y-versión-mínima-de-la-app)). Orden: 1) publicar las builds 1.1.0 en las tiendas con `Mobile build`; 2) comprobar que están disponibles para los usuarios; 3) fijar `MINIMUM_APP_VERSION=1.1.0` en el `.env` del servidor; 4) solo entonces mover `production`, que dispara el despliegue. Desplegar antes de que las builds estén disponibles, o sin el `.env` editado, deja a los usuarios móviles sin la build nueva solo con la pantalla de actualización.
+- Versión 1.2.0: sin cambio de `MINIMUM_APP_VERSION` ([R11](../specs/008-noticias/research.md#r11-contrato-aditivo-y-versión-mínima-de-la-app)). Orden: 1) backend con `V14`, moviendo `production`; 2) web; 3) builds 1.2.0 en las tiendas con `Mobile build`. Hasta actualizar, la app 1.1.0 no ve noticias y no llama a `/api/news`.
 
 ## 10. Cuenta de revisor de las tiendas
 

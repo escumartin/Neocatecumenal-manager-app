@@ -21,6 +21,8 @@ class PendingStepsAuthorization extends OncePerRequestFilter {
     private static final String PRIVACY_ACCEPTANCE = "/api/me/privacy-notice-acceptance";
     private static final String PRIVACY_REJECTION = "/api/me/privacy-notice-rejection";
     private static final String PASSWORD = "/api/me/password";
+    private static final String NEWS = "/api/news";
+    private static final String NEWS_PREFIX = "/api/news/";
 
     private final ResolvePendingSteps pendingSteps;
     private final ProblemDetailsHandler problems;
@@ -53,7 +55,7 @@ class PendingStepsAuthorization extends OncePerRequestFilter {
     private static boolean isReachable(HttpServletRequest request, List<PendingStep> pending) {
         String method = request.getMethod();
         String path = request.getRequestURI();
-        if (HttpMethod.GET.matches(method) && ME.equals(path)) {
+        if (HttpMethod.GET.matches(method) && (ME.equals(path) || isNewsRead(path))) {
             return true;
         }
         if (HttpMethod.DELETE.matches(method) && CURRENT_SESSION.equals(path)) {
@@ -64,5 +66,11 @@ class PendingStepsAuthorization extends OncePerRequestFilter {
         }
         return HttpMethod.PUT.matches(method) && PASSWORD.equals(path)
                 && !pending.contains(PendingStep.PRIVACY_NOTICE);
+    }
+
+    private static boolean isNewsRead(String path) {
+        return NEWS.equals(path)
+                || path.startsWith(NEWS_PREFIX) && path.indexOf('/', NEWS_PREFIX.length()) < 0
+                        && path.length() > NEWS_PREFIX.length();
     }
 }

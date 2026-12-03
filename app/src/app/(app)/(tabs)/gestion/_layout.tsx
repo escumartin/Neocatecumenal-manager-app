@@ -9,6 +9,21 @@ export default function GestionLayout() {
     <Stack screenOptions={tabStackOptions}>
       <Stack.Screen name="index" options={{ title: navigationText.tabs.gestion }} />
       <Stack.Screen
+        name="reservas/index"
+        options={{
+          ...detailStackOptions,
+          title: navigationText.management.bookings,
+        }}
+      />
+      <Stack.Screen
+        name="reservas/pendientes"
+        options={{
+          ...detailStackOptions,
+          title: navigationText.pendingRequests,
+        }}
+      />
+      <Stack.Screen name="reservas/nueva" options={formSheetOptions(navigationText.newBooking)} />
+      <Stack.Screen
         name="salones"
         options={{
           ...detailStackOptions,

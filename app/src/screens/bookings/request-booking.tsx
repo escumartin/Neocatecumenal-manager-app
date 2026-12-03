@@ -21,7 +21,7 @@ import { firstInvalidSlotField, isDate, recurrenceUntilProblem } from '@/lib/boo
 import { OccupiedSlots } from '@/screens/rooms/occupied-slots';
 import { RoomChoice } from '@/screens/rooms/room-choice';
 import { CommunityPicker } from '@/screens/users/community-picker';
-import { FieldProblem } from './field-problem';
+import { FieldProblem } from '@/components/ui/field-problem';
 import { ReasonField } from './reason-field';
 import { RecurrenceFields } from './recurrence-fields';
 

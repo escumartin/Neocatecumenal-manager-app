@@ -11,11 +11,12 @@ type Props = {
   onOpenVenues: () => void;
   onOpenCommunities: () => void;
   onOpenMembers: () => void;
+  onOpenBookings: () => void;
 };
 
-export function ManagementMenu({ onOpenUsers, onOpenRooms, onOpenVenues, onOpenCommunities, onOpenMembers }: Props) {
+export function ManagementMenu({ onOpenUsers, onOpenRooms, onOpenVenues, onOpenCommunities, onOpenMembers, onOpenBookings }: Props) {
   const { me } = useSession();
-  const { canManageUsers, canManageMembers, canManageRooms, canManageCommunities } = navigationFor(me?.role);
+  const { canManageUsers, canManageMembers, canManageRooms, canManageCommunities, canRequestBooking } = navigationFor(me?.role);
 
   return (
     <ScrollView
@@ -29,6 +30,9 @@ export function ManagementMenu({ onOpenUsers, onOpenRooms, onOpenVenues, onOpenC
         ) : null}
         {canManageMembers ? (
           <ListRow title={navigationText.management.members} icon="person.crop.rectangle" onPress={onOpenMembers} />
+        ) : null}
+        {canRequestBooking ? (
+          <ListRow title={navigationText.management.bookings} icon="tray" onPress={onOpenBookings} />
         ) : null}
         {canManageRooms ? (
           <ListRow title={navigationText.management.rooms} icon="door.left.hand.open" onPress={onOpenRooms} />

@@ -14,6 +14,7 @@ const glyphs = {
   'rectangle.portrait.and.arrow.right': '⇥',
   'tray': '▤',
   'calendar': '▦',
+  'newspaper': '☰',
 } as const satisfies Partial<Record<SFSymbol, string>>;
 
 type IconName = keyof typeof glyphs;

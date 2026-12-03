@@ -16,17 +16,17 @@ async function drawAnswering(status: number, code: string) {
 }
 
 describe('groups screen access', () => {
-  it('sends a visitor without session to the login and shows no screen', async () => {
+  it('sends a visitor without session to the public home and shows no screen', async () => {
     await renderGuarded(<GroupsScreen api={apiAnswering(200, 'OK')} />, null);
 
-    expect(await screen.findByText('redirect:/login')).toBeOnTheScreen();
+    expect(await screen.findByText('redirect:/inicio')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: groupsText.generate })).not.toBeOnTheScreen();
   });
 
-  it('sends to the login without any group when the session expires while drawing', async () => {
+  it('sends to the public home without any group when the session expires while drawing', async () => {
     await drawAnswering(401, 'UNAUTHENTICATED');
 
-    expect(await screen.findByText('redirect:/login')).toBeOnTheScreen();
+    expect(await screen.findByText('redirect:/inicio')).toBeOnTheScreen();
     expect(screen.queryAllByTestId('group-card')).toHaveLength(0);
   });
 
