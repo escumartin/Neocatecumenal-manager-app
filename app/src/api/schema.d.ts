@@ -836,6 +836,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published news of every author, newest first; public, a session is optional and only fills canManage. News published more than one year ago are never returned */
+        get: operations["listNews"];
+        put?: never;
+        /** Publish a news item now. Moderators publish as their own community (omit communityId or send their own; PARISH or another community gets 403); administrators choose PARISH or any existing community */
+        post: operations["publishNews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/{newsId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: components["parameters"]["NewsId"];
+            };
+            cookie?: never;
+        };
+        /** A published news item with its full body; public, a session is optional and only fills canManage */
+        get: operations["getNews"];
+        /** Replace title and body; author and publication date never change. Moderators only on news of their community, administrators on any */
+        put: operations["updateNews"];
+        post?: never;
+        /** Delete a news item for good. Moderators only on news of their community, administrators on any */
+        delete: operations["deleteNews"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1443,6 +1482,88 @@ export interface components {
              */
             spouseId: string;
         };
+        /** @enum {string} */
+        NewsAuthorKind: "PARISH" | "COMMUNITY";
+        /** @description The parish or a community; never a person */
+        NewsAuthor: {
+            kind: components["schemas"]["NewsAuthorKind"];
+            /**
+             * Format: uuid
+             * @description Present when kind is COMMUNITY
+             */
+            communityId?: string;
+            /** @description Present when kind is COMMUNITY */
+            communityNumber?: number;
+        };
+        NewsSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Plain-text start of the body, line breaks turned into spaces, at most 200 code points plus an ellipsis when cut */
+            excerpt: string;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * Format: date-time
+             * @description Last edition, absent if never edited
+             */
+            editedAt?: string;
+            author: components["schemas"]["NewsAuthor"];
+            /** @description Whether the caller may edit and delete it; always false without a session */
+            canManage: boolean;
+        };
+        /** @description Plain text only; clients must render title and body as text, never as markup */
+        News: {
+            /** Format: uuid */
+            id: string;
+            /** @description 1 to 120 code points after trimming */
+            title: string;
+            /** @description 1 to 4000 code points after trimming; line breaks are \n */
+            body: string;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * Format: date-time
+             * @description Last edition, absent if never edited
+             */
+            editedAt?: string;
+            author: components["schemas"]["NewsAuthor"];
+            /** Format: int64 */
+            version: number;
+            /** @description Whether the caller may edit and delete it; always false without a session */
+            canManage: boolean;
+        };
+        NewsPage: {
+            items: components["schemas"]["NewsSummary"][];
+            page: number;
+            size: number;
+            totalItems: number;
+        };
+        CreateNews: {
+            /** @description Trimmed before validation; empty answers 422 REQUIRED, more than 120 code points 422 TOO_LONG, control or format characters, line breaks included, 422 INVALID_FORMAT. maxLength is only a transport cap */
+            title: string;
+            /** @description Plain text with line breaks; trimmed before validation; empty answers 422 REQUIRED, more than 4000 code points 422 TOO_LONG, control characters other than \n and \t 422 INVALID_FORMAT. maxLength is only a transport cap */
+            body: string;
+            /** @description Defaults to COMMUNITY; PARISH only for administrators (others get 403) */
+            authorKind?: components["schemas"]["NewsAuthorKind"];
+            /**
+             * Format: uuid
+             * @description Author community with authorKind COMMUNITY; required for administrators (422 COMMUNITY_REQUIRED, COMMUNITY_NOT_FOUND or COMMUNITY_DEACTIVATED), moderators may omit it or send their own (another gets 403); with PARISH answers 422 FIELD_NOT_ALLOWED
+             */
+            communityId?: string;
+        };
+        /** @description Full desired title and body; same validation as CreateNews */
+        UpdateNews: {
+            /**
+             * Format: int64
+             * @description Version read by the client; a different current version answers 409 CONCURRENT_MODIFICATION
+             */
+            version: number;
+            /** @description Trimmed before validation; empty answers 422 REQUIRED, more than 120 code points 422 TOO_LONG, control or format characters, line breaks included, 422 INVALID_FORMAT. maxLength is only a transport cap */
+            title: string;
+            /** @description Plain text with line breaks; trimmed before validation; empty answers 422 REQUIRED, more than 4000 code points 422 TOO_LONG, control characters other than \n and \t 422 INVALID_FORMAT. maxLength is only a transport cap */
+            body: string;
+        };
     };
     responses: {
         /** @description Not authenticated, session expired or user deleted */
@@ -1590,6 +1711,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description News item does not exist, was deleted or expired; code NOT_FOUND */
+        NewsNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The news item changed since it was read; code CONCURRENT_MODIFICATION, nothing is changed */
+        NewsStateConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         UserId: string;
@@ -1601,6 +1740,7 @@ export interface components {
         VenueId: string;
         /** @description SERIES only applies to an occurrence of a weekly Word; any other event answers 422 RECURRENCE_NOT_ALLOWED */
         EditScope: components["schemas"]["EditScope"];
+        NewsId: string;
     };
     requestBodies: never;
     headers: never;
@@ -3334,6 +3474,138 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["CommunityOrMemberNotFound"];
             409: components["responses"]["CommunityStateConflict"];
+        };
+    };
+    listNews: {
+        parameters: {
+            query?: {
+                authorKind?: components["schemas"]["NewsAuthorKind"];
+                /** @description Only with authorKind COMMUNITY, where it is required (422 COMMUNITY_REQUIRED); otherwise 422 FIELD_NOT_ALLOWED. A community that does not exist returns an empty page */
+                authorCommunityId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of news */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPage"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    publishNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNews"];
+            };
+        };
+        responses: {
+            /** @description Published */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: components["parameters"]["NewsId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description News item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
+                };
+            };
+            404: components["responses"]["NewsNotFound"];
+        };
+    };
+    updateNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: components["parameters"]["NewsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNews"];
+            };
+        };
+        responses: {
+            /** @description News item after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NewsNotFound"];
+            409: components["responses"]["NewsStateConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: components["parameters"]["NewsId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NewsNotFound"];
         };
     };
 }

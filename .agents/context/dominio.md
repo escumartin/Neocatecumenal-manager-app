@@ -1,4 +1,4 @@
-Verificado: 2026-12-01 (fuentes: TFG, capítulos 1 y 4, specs/003-comunidades-hermanos/spec.md y specs/006-grupos-matrimonios-historial/spec.md)
+Verificado: 2026-12-02 (fuentes: TFG, capítulos 1 y 4, specs/003-comunidades-hermanos/spec.md, specs/006-grupos-matrimonios-historial/spec.md y specs/008-noticias/spec.md)
 Flujo de solicitud y aprobación de salones (línea 57): fuente `specs/001-reservas-salones/spec.md` FR-005, no el TFG.
 
 # Dominio
@@ -55,7 +55,7 @@ El identificador de acceso es de 6 dígitos (100000–999999), lo genera el sist
 
 ## Bounded contexts
 
-Implementados: 1, 2, 3, 4 y 7. Propuestos: 5 y 6.
+Implementados: 1, 2, 3, 4, 6 y 7. Propuesto: 5.
 
 1. Identidad y acceso
 2. Comunidades y hermanos
@@ -78,6 +78,7 @@ Implementados: 1, 2, 3, 4 y 7. Propuestos: 5 y 6.
   - Paso: una comunidad, de viernes o sábado al domingo siguiente, en hotel.
 - Un evento con salón crea su solicitud de reserva; con hotel o restaurante, una reserva confirmada por días completos. Editar fecha, franja o lugar sustituye la reserva; borrar el evento la cancela; los eventos se purgan un año después de su fin.
 - Excepción de Eucaristía ([FR-014](../../specs/007-agenda-eventos/spec.md)): el moderador de cualquier comunidad participante la edita o borra y puede añadir comunidades, pero no quitar la suya; otro moderador participante o un administrador sí puede quitarla, siempre que quede al menos una.
+- Noticias ([spec 008](../../specs/008-noticias/spec.md) FR-005, FR-006, FR-010 y FR-011): el autor es una comunidad o la parroquia y no se guarda qué usuario la creó o editó. El moderador publica, edita y borra solo las de su comunidad; el administrador publica como parroquia o como cualquier comunidad y gestiona todas. Se borran un año después de su publicación y al borrar su comunidad; borrar un usuario no las afecta.
 - El moderador solo opera sobre su comunidad.
 - El administrador elige comunidad antes de operar.
 - Borrar es definitivo y pide confirmación.

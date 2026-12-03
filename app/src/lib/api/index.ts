@@ -7,6 +7,7 @@ import { createBookingRequestsApi } from './booking-requests-api';
 import { createCommunitiesApi } from './communities-api';
 import { createEventsApi } from './events-api';
 import { createMembersApi, createMyMemberApi } from './members-api';
+import { createNewsApi } from './news-api';
 import { createRandomGroupsApi } from './random-groups-api';
 import { createRoomsApi } from './rooms-api';
 import { createServiceApi } from './service-api';
@@ -40,6 +41,8 @@ export const venuesApi = createVenuesApi(apiClient);
 export const bookingRequestsApi = createBookingRequestsApi(apiClient);
 
 export const eventsApi = createEventsApi(apiClient);
+
+export const newsApi = createNewsApi(apiClient);
 
 export const membersApi = createMembersApi(apiClient);
 

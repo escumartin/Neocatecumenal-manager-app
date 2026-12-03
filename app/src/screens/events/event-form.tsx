@@ -39,9 +39,9 @@ import type { AgendaEvent, EditScope, EventResult, EventType, EventsApi } from '
 import type { CommunitiesApi } from '@/lib/api/communities-api';
 import type { RoomsApi } from '@/lib/api/rooms-api';
 import type { VenuesApi } from '@/lib/api/venues-api';
-import { FieldProblem } from '@/screens/bookings/field-problem';
+import { FieldProblem } from '@/components/ui/field-problem';
 import { RoomChoice } from '@/screens/rooms/room-choice';
-import { fieldHint } from '@/screens/bookings/field-hint';
+import { fieldHint } from '@/components/ui/field-hint';
 import { CommunityPicker } from '@/screens/users/community-picker';
 import { ParticipantsPicker } from './participants-picker';
 import { VenueChoice } from './venue-choice';

@@ -1,15 +1,15 @@
 import type { Me } from '@/lib/api/session-api';
 
-export type TabName = 'agenda' | 'reservas' | 'gestion' | 'comunidad' | 'cuenta';
+export type TabName = 'agenda' | 'noticias' | 'gestion' | 'comunidad' | 'cuenta';
 
 export function navigationFor(role: Me['role'] | undefined) {
   const isAdministrator = role === 'ADMINISTRATOR';
   const isModerator = role === 'MODERATOR' || isAdministrator;
   const canSeeCommunity = role !== undefined;
   const tabs: TabName[] = isModerator
-    ? ['agenda', 'reservas', 'gestion', 'comunidad', 'cuenta']
+    ? ['agenda', 'noticias', 'gestion', 'comunidad', 'cuenta']
     : canSeeCommunity
-      ? ['agenda', 'comunidad', 'cuenta']
+      ? ['agenda', 'noticias', 'comunidad', 'cuenta']
       : ['cuenta'];
   return {
     tabs,
@@ -22,5 +22,7 @@ export function navigationFor(role: Me['role'] | undefined) {
     canReviewPending: isAdministrator,
     canManageRooms: isAdministrator,
     canManageCommunities: isAdministrator,
+    canManageNews: isModerator,
+    canFilterNewsByAuthor: isAdministrator,
   };
 }

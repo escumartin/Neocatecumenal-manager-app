@@ -1,5 +1,6 @@
 package io.github.escumartin.neocatecumenal.community.application;
 
+import io.github.escumartin.neocatecumenal.community.CommunityDeleted;
 import io.github.escumartin.neocatecumenal.community.MemberDeleted;
 import io.github.escumartin.neocatecumenal.community.MemberTransferred;
 import io.github.escumartin.neocatecumenal.community.application.port.out.CommunityEvents;
@@ -19,6 +20,11 @@ final class RecordingCommunityEvents implements CommunityEvents {
 
     @Override
     public void publish(MemberTransferred event) {
+        record(event);
+    }
+
+    @Override
+    public void publish(CommunityDeleted event) {
         record(event);
     }
 

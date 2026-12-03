@@ -35,10 +35,10 @@ async function renderGuard(getMe: SessionApi['getMe']) {
 }
 
 describe('session guard', () => {
-  it('sends a visitor without session to the login', async () => {
+  it('sends a visitor without session to the public home', async () => {
     await renderGuard(jest.fn().mockResolvedValue({ ok: false, status: 401 }));
 
-    expect(await screen.findByText('redirect:/login')).toBeOnTheScreen();
+    expect(await screen.findByText('redirect:/inicio')).toBeOnTheScreen();
     expect(screen.queryByText('protected content')).toBeNull();
   });
 

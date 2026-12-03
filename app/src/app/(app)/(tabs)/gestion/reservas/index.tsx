@@ -17,7 +17,7 @@ export default function BookingRequestsRoute() {
             ? () => (
                 <HeaderButton
                   label={navigationText.pendingRequests}
-                  onPress={() => router.push('/reservas/pendientes')}
+                  onPress={() => router.push('/gestion/reservas/pendientes')}
                 />
               )
             : undefined,
@@ -26,13 +26,13 @@ export default function BookingRequestsRoute() {
                 <HeaderButton
                   label={navigationText.newBooking}
                   visibleText="+"
-                  onPress={() => router.push('/reservas/nueva')}
+                  onPress={() => router.push('/gestion/reservas/nueva')}
                 />
               )
             : undefined,
         }}
       />
-      <MyRequestsScreen onRequest={() => router.push('/reservas/nueva')} />
+      <MyRequestsScreen onRequest={() => router.push('/gestion/reservas/nueva')} />
     </>
   );
 }

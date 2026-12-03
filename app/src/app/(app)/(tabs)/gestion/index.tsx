@@ -10,6 +10,7 @@ export default function ManagementRoute() {
       onOpenVenues={() => router.push('/gestion/lugares')}
       onOpenCommunities={() => router.push('/gestion/comunidades')}
       onOpenMembers={() => router.push('/gestion/hermanos')}
+      onOpenBookings={() => router.push('/gestion/reservas')}
     />
   );
 }

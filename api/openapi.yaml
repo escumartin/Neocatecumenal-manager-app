@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Neocatecumenal Manager API
-  version: 0.7.0
+  version: 0.8.0
 servers:
   - url: /
 security:
@@ -32,6 +32,8 @@ tags:
     description: Public service metadata for clients
   - name: random-groups
     description: Ephemeral random groups drawn from the members of one community; nothing is stored
+  - name: news
+    description: Public notices of the parish and its communities
 paths:
   /api/health:
     get:
@@ -1649,6 +1651,148 @@ paths:
           $ref: "#/components/responses/CommunityOrMemberNotFound"
         "409":
           $ref: "#/components/responses/CommunityStateConflict"
+  /api/news:
+    get:
+      tags: [news]
+      operationId: listNews
+      summary: >-
+        Published news of every author, newest first; public, a session is optional and only fills canManage. News
+        published more than one year ago are never returned
+      security:
+        - {}
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: authorKind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/NewsAuthorKind"
+        - name: authorCommunityId
+          in: query
+          required: false
+          description: >-
+            Only with authorKind COMMUNITY, where it is required (422 COMMUNITY_REQUIRED); otherwise 422
+            FIELD_NOT_ALLOWED. A community that does not exist returns an empty page
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 20
+      responses:
+        "200":
+          description: Page of news
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsPage"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      tags: [news]
+      operationId: publishNews
+      summary: >-
+        Publish a news item now. Moderators publish as their own community (omit communityId or send their own; PARISH
+        or another community gets 403); administrators choose PARISH or any existing community
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNews"
+      responses:
+        "201":
+          description: Published
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/News"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/news/{newsId}:
+    parameters:
+      - $ref: "#/components/parameters/NewsId"
+    get:
+      tags: [news]
+      operationId: getNews
+      summary: A published news item with its full body; public, a session is optional and only fills canManage
+      security:
+        - {}
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: News item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/News"
+        "404":
+          $ref: "#/components/responses/NewsNotFound"
+    put:
+      tags: [news]
+      operationId: updateNews
+      summary: >-
+        Replace title and body; author and publication date never change. Moderators only on news of their community,
+        administrators on any
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNews"
+      responses:
+        "200":
+          description: News item after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/News"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NewsNotFound"
+        "409":
+          $ref: "#/components/responses/NewsStateConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      tags: [news]
+      operationId: deleteNews
+      summary: Delete a news item for good. Moderators only on news of their community, administrators on any
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NewsNotFound"
 components:
   securitySchemes:
     bearerAuth:
@@ -1717,6 +1861,13 @@ components:
       description: SERIES only applies to an occurrence of a weekly Word; any other event answers 422 RECURRENCE_NOT_ALLOWED
       schema:
         $ref: "#/components/schemas/EditScope"
+    NewsId:
+      name: newsId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     Unauthorized:
       description: Not authenticated, session expired or user deleted
@@ -1830,6 +1981,18 @@ components:
             $ref: "#/components/schemas/EventConflictProblem"
     VenueStateConflict:
       description: VENUE_NAME_TAKEN or VENUE_INACTIVE
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NewsNotFound:
+      description: News item does not exist, was deleted or expired; code NOT_FOUND
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NewsStateConflict:
+      description: The news item changed since it was read; code CONCURRENT_MODIFICATION, nothing is changed
       content:
         application/problem+json:
           schema:
@@ -3050,3 +3213,140 @@ components:
           description: >-
             The same member answers 422 SPOUSE_IS_SAME_MEMBER; a member that does not exist or belongs to another
             community answers 422 MEMBER_NOT_IN_COMMUNITY
+    NewsAuthorKind:
+      type: string
+      enum: [PARISH, COMMUNITY]
+    NewsAuthor:
+      type: object
+      required: [kind]
+      description: The parish or a community; never a person
+      properties:
+        kind:
+          $ref: "#/components/schemas/NewsAuthorKind"
+        communityId:
+          type: string
+          format: uuid
+          description: Present when kind is COMMUNITY
+        communityNumber:
+          type: integer
+          minimum: 1
+          description: Present when kind is COMMUNITY
+    NewsSummary:
+      type: object
+      required: [id, title, excerpt, publishedAt, author, canManage]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        excerpt:
+          type: string
+          maxLength: 201
+          description: >-
+            Plain-text start of the body, line breaks turned into spaces, at most 200 code points plus an ellipsis when
+            cut
+        publishedAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+          description: Last edition, absent if never edited
+        author:
+          $ref: "#/components/schemas/NewsAuthor"
+        canManage:
+          type: boolean
+          description: Whether the caller may edit and delete it; always false without a session
+    News:
+      type: object
+      required: [id, title, body, publishedAt, author, version, canManage]
+      description: Plain text only; clients must render title and body as text, never as markup
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: 1 to 120 code points after trimming
+        body:
+          type: string
+          description: 1 to 4000 code points after trimming; line breaks are \n
+        publishedAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+          description: Last edition, absent if never edited
+        author:
+          $ref: "#/components/schemas/NewsAuthor"
+        version:
+          type: integer
+          format: int64
+        canManage:
+          type: boolean
+          description: Whether the caller may edit and delete it; always false without a session
+    NewsPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewsSummary"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+    CreateNews:
+      type: object
+      required: [title, body]
+      properties:
+        title:
+          type: string
+          maxLength: 480
+          description: >-
+            Trimmed before validation; empty answers 422 REQUIRED, more than 120 code points 422 TOO_LONG, control
+            or format characters, line breaks included, 422 INVALID_FORMAT. maxLength is only a transport cap
+        body:
+          type: string
+          maxLength: 16000
+          description: >-
+            Plain text with line breaks; trimmed before validation; empty answers 422 REQUIRED, more than 4000 code
+            points 422 TOO_LONG, control characters other than \n and \t 422 INVALID_FORMAT. maxLength is only a transport
+            cap
+        authorKind:
+          $ref: "#/components/schemas/NewsAuthorKind"
+          description: Defaults to COMMUNITY; PARISH only for administrators (others get 403)
+        communityId:
+          type: string
+          format: uuid
+          description: >-
+            Author community with authorKind COMMUNITY; required for administrators (422 COMMUNITY_REQUIRED,
+            COMMUNITY_NOT_FOUND or COMMUNITY_DEACTIVATED), moderators may omit it or send their own (another gets 403);
+            with PARISH answers 422 FIELD_NOT_ALLOWED
+    UpdateNews:
+      type: object
+      required: [version, title, body]
+      description: Full desired title and body; same validation as CreateNews
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: Version read by the client; a different current version answers 409 CONCURRENT_MODIFICATION
+        title:
+          type: string
+          maxLength: 480
+          description: >-
+            Trimmed before validation; empty answers 422 REQUIRED, more than 120 code points 422 TOO_LONG, control
+            or format characters, line breaks included, 422 INVALID_FORMAT. maxLength is only a transport cap
+        body:
+          type: string
+          maxLength: 16000
+          description: >-
+            Plain text with line breaks; trimmed before validation; empty answers 422 REQUIRED, more than 4000 code
+            points 422 TOO_LONG, control characters other than \n and \t 422 INVALID_FORMAT. maxLength is only a
+            transport cap

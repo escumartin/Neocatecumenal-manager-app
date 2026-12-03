@@ -89,8 +89,8 @@ class CommunityConfig {
 
     @Bean
     DeleteCommunity deleteCommunity(CommunityRepository communities, MemberRepository members, UserDirectory users,
-            CommunityHistory history, IdentityCommunityCatalog catalog) {
-        return new DeleteCommunityService(communities, members, users, history, catalog);
+            CommunityHistory history, IdentityCommunityCatalog catalog, CommunityEvents events) {
+        return new DeleteCommunityService(communities, members, users, history, catalog, events);
     }
 
     @Bean

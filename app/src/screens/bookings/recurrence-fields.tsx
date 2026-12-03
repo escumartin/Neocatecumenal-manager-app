@@ -6,7 +6,7 @@ import { ListSection } from '@/components/ui/list-section';
 import { Text } from '@/components/ui/text';
 import { bookingsText } from '@/i18n/es/bookings';
 import { addYears, dateFromValue, startOfDay } from '@/lib/bookings/date-value';
-import { FieldProblem } from './field-problem';
+import { FieldProblem } from '@/components/ui/field-problem';
 
 type Props = {
   enabled: boolean;

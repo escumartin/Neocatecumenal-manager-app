@@ -1,7 +1,7 @@
 export const navigationText = {
   tabs: {
     agenda: 'Agenda',
-    reservas: 'Reservas',
+    noticias: 'Noticias',
     gestion: 'Gestión',
     comunidad: 'Comunidad',
     cuenta: 'Cuenta',
@@ -30,7 +30,11 @@ export const navigationText = {
   directoryMember: 'Hermano',
   groups: 'Grupos',
   groupsHistory: 'Historial de grupos',
+  news: 'Noticia',
+  newNews: 'Nueva noticia',
+  editNews: 'Editar noticia',
   management: {
+    bookings: 'Reservas',
     users: 'Usuarios',
     rooms: 'Salones',
     venues: 'Hoteles y restaurantes',

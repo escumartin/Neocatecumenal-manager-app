@@ -3,6 +3,7 @@ package io.github.escumartin.neocatecumenal.community.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.escumartin.neocatecumenal.community.CommunityDeleted;
 import io.github.escumartin.neocatecumenal.community.application.service.DeleteCommunityService;
 import io.github.escumartin.neocatecumenal.community.application.service.GetCommunityService;
 import io.github.escumartin.neocatecumenal.community.application.service.ListCommunitiesService;
@@ -34,12 +35,18 @@ class CommunityQueriesAndDeleteTest {
     private final FakeUserDirectory users = new FakeUserDirectory();
     private final FakeMembers members = new FakeMembers();
     private final FakeHistory history = new FakeHistory();
+    private final RecordingCommunityEvents events = new RecordingCommunityEvents();
     private final DeleteCommunityService delete = new DeleteCommunityService(communities, members, users, history,
-            catalog);
+            catalog, events);
     private final ListCommunitiesService list = new ListCommunitiesService(communities);
     private final GetCommunityService get = new GetCommunityService(communities, members, users);
     private final ProvisionCommunityService provision = new ProvisionCommunityService(communities, catalog);
     private final Actor administrator = actor(ActorRole.ADMINISTRATOR, UUID.randomUUID());
+
+    {
+        catalog.trace = communities.events;
+        events.log = communities.events;
+    }
 
     private static Actor actor(ActorRole role, UUID community) {
         return new Actor(new UserId(UUID.randomUUID()), role, new CommunityId(community));
@@ -73,7 +80,7 @@ class CommunityQueriesAndDeleteTest {
         delete.delete(administrator, community.id());
 
         assertThat(communities.lockCalls).containsExactly(List.of(community.id()));
-        assertThat(communities.events).containsExactly("lock", "delete");
+        assertThat(communities.events).containsSubsequence("lock", "delete");
         assertThat(communities.stored).isEmpty();
         assertThat(catalog.calls).containsExactly("remove:" + community.id().value());
     }
@@ -85,7 +92,7 @@ class CommunityQueriesAndDeleteTest {
         DeleteCommunityService checking = new DeleteCommunityService(communities, members, users, id -> {
             lockedWhenHistoryWasChecked.add(catalog.lockedForRemoval.contains(id));
             return false;
-        }, catalog);
+        }, catalog, events);
 
         checking.delete(administrator, community.id());
 
@@ -162,6 +169,74 @@ class CommunityQueriesAndDeleteTest {
         assertThatThrownBy(() -> delete.delete(actor(role, UUID.randomUUID()), community.id()))
                 .isInstanceOf(CommunityForbidden.class);
         assertThat(communities.stored).containsKey(community.id());
+    }
+
+    @Test
+    void deletePublishesCommunityDeletedAfterTheCatalogRemoval() {
+        Community community = existing(12);
+
+        delete.delete(administrator, community.id());
+
+        assertThat(events.published).containsExactly(new CommunityDeleted(community.id().value()));
+        assertThat(communities.events).containsExactly("lock", "delete", "catalog-remove", "event");
+    }
+
+    @Test
+    void deletePublishesNothingWhenThereIsAResponsible() {
+        Community community = existingWithResponsible(12);
+
+        assertRule(() -> delete.delete(administrator, community.id()), "COMMUNITY_HAS_RESPONSIBLE");
+
+        assertThat(events.published).isEmpty();
+    }
+
+    @Test
+    void deletePublishesNothingWhenThereAreMembers() {
+        Community community = existing(12);
+        members.counts.put(community.id(), 2L);
+
+        assertRule(() -> delete.delete(administrator, community.id()), "COMMUNITY_NOT_EMPTY");
+
+        assertThat(events.published).isEmpty();
+    }
+
+    @Test
+    void deletePublishesNothingWhenThereAreUsers() {
+        Community community = existing(12);
+        users.users.add(new LinkedUser(new UserId(UUID.randomUUID()), ActorRole.REGISTERED, community.id(), "Test Person"));
+
+        assertRule(() -> delete.delete(administrator, community.id()), "COMMUNITY_NOT_EMPTY");
+
+        assertThat(events.published).isEmpty();
+    }
+
+    @Test
+    void deletePublishesNothingWhenThereIsHistory() {
+        Community community = existing(12);
+        history.withHistory.add(community.id());
+
+        assertRule(() -> delete.delete(administrator, community.id()), "COMMUNITY_HAS_HISTORY");
+
+        assertThat(events.published).isEmpty();
+    }
+
+    @Test
+    void deletePublishesNothingForNonAdministrators() {
+        Community community = existing(12);
+
+        assertThatThrownBy(() -> delete.delete(actor(ActorRole.MODERATOR, UUID.randomUUID()), community.id()))
+                .isInstanceOf(CommunityForbidden.class);
+
+        assertThat(events.published).isEmpty();
+    }
+
+    @Test
+    void aFailingConsumerFailsTheWholeDeletion() {
+        Community community = existing(12);
+        events.failure = new IllegalStateException("consumer failed");
+
+        assertThatThrownBy(() -> delete.delete(administrator, community.id()))
+                .isInstanceOf(IllegalStateException.class).hasMessage("consumer failed");
     }
 
     @Test

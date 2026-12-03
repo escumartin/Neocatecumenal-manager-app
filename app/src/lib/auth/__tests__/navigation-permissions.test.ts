@@ -1,8 +1,8 @@
 import { navigationFor } from '../navigation-permissions';
 
 describe('navigation permissions', () => {
-  it('shows the agenda, community and account tabs to a registered user', () => {
-    expect(navigationFor('REGISTERED').tabs).toEqual(['agenda', 'comunidad', 'cuenta']);
+  it('shows the agenda, news, community and account tabs to a registered user', () => {
+    expect(navigationFor('REGISTERED').tabs).toEqual(['agenda', 'noticias', 'comunidad', 'cuenta']);
   });
 
   it('shows only the account tab while the role is unknown', () => {
@@ -10,7 +10,15 @@ describe('navigation permissions', () => {
   });
 
   it.each(['MODERATOR', 'ADMINISTRATOR'] as const)('shows every tab to %s', (role) => {
-    expect(navigationFor(role).tabs).toEqual(['agenda', 'reservas', 'gestion', 'comunidad', 'cuenta']);
+    expect(navigationFor(role).tabs).toEqual(['agenda', 'noticias', 'gestion', 'comunidad', 'cuenta']);
+  });
+
+  it.each(['REGISTERED', 'MODERATOR', 'ADMINISTRATOR'] as const)('shows %s at most five tabs', (role) => {
+    expect(navigationFor(role).tabs.length).toBeLessThanOrEqual(5);
+  });
+
+  it.each(['REGISTERED', 'MODERATOR', 'ADMINISTRATOR'] as const)('does not offer %s a bookings tab', (role) => {
+    expect(navigationFor(role).tabs).not.toContain('reservas');
   });
 
   it('starts on the first visible tab', () => {
@@ -71,5 +79,23 @@ describe('community directory permission', () => {
 
   it('does not show the directory while the role is unknown', () => {
     expect(navigationFor(undefined).canSeeCommunity).toBe(false);
+  });
+
+});
+
+describe('news permissions', () => {
+  it.each(['MODERATOR', 'ADMINISTRATOR'] as const)('lets %s manage news', (role) => {
+    expect(navigationFor(role).canManageNews).toBe(true);
+  });
+
+  it.each(['REGISTERED', undefined] as const)('does not let %s manage news', (role) => {
+    expect(navigationFor(role).canManageNews).toBe(false);
+  });
+
+  it('lets only an administrator filter the news by author', () => {
+    expect(navigationFor('ADMINISTRATOR').canFilterNewsByAuthor).toBe(true);
+    expect(navigationFor('MODERATOR').canFilterNewsByAuthor).toBe(false);
+    expect(navigationFor('REGISTERED').canFilterNewsByAuthor).toBe(false);
+    expect(navigationFor(undefined).canFilterNewsByAuthor).toBe(false);
   });
 });

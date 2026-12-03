@@ -10,6 +10,7 @@ final class RecordingCatalog implements IdentityCommunityCatalog {
 
     final List<String> calls = new ArrayList<>();
     final List<CommunityId> lockedForRemoval = new ArrayList<>();
+    List<String> trace = new ArrayList<>();
     RuntimeException failure;
 
     private void record(String call) {
@@ -41,6 +42,7 @@ final class RecordingCatalog implements IdentityCommunityCatalog {
 
     @Override
     public void remove(CommunityId id) {
+        trace.add("catalog-remove");
         record("remove:" + id.value());
     }
 }
