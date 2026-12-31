@@ -44,6 +44,7 @@ Cliente Expo + Expo Router + TypeScript + NativeWind + React Native Reusables. P
 ## Al empezar
 
 - Dominio, roles o reglas de negocio: `.agents/context/dominio.md`.
+- Hooks, agentes, comandos, memoria o merge de PRs: leer antes su fila de `.agents/TOOLING-MATRIX.md`; no se carga sola.
 - Automejora: rige `../AGENTS.md` § Automejora.
 
 ## Gates locales
@@ -52,5 +53,3 @@ Cliente Expo + Expo Router + TypeScript + NativeWind + React Native Reusables. P
   `TESTCONTAINERS_RYUK_DISABLED=true` (Ryuk no arranca); en CI no hace falta.
 - App: `cd app && npm run lint && npm run typecheck && npx expo export -p web`.
 - Despliegue: cada `deploy/tests/*.sh` (Docker en marcha; puerto 8088 libre para `smoke.sh`; `NEOCAT_SMOKE_PORT` cambia el puerto de `test-update.sh`).
-
-@.agents/TOOLING-MATRIX.md

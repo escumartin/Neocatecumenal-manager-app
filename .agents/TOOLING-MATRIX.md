@@ -5,7 +5,7 @@ capacidad, se usa la alternativa manual de la última columna. Lo no comprobado 
 
 | Capacidad | Claude Code (verificado en este Mac) | Otras herramientas (sin verificar) | Alternativa manual |
 |---|---|---|---|
-| Instrucciones de entrada | `CLAUDE.md` es un symlink a `AGENTS.md`, que importa este fichero | leer `AGENTS.md` | leer `AGENTS.md` |
+| Instrucciones de entrada | `CLAUDE.md` es un symlink a `AGENTS.md`; este fichero no se importa: se lee cuando hace falta | leer `AGENTS.md` | leer `AGENTS.md` |
 | Spec-kit | comandos `/speckit.*` en `.claude/commands/` y plantillas en `.specify/` | sin verificar | leer `.specify/` y seguir el flujo a mano |
 | Agentes | `.agents/agents/*.md` enlazados en `.claude/agents/` | sin verificar | leer `.agents/agents/<agente>.md` y seguir su rol a mano |
 | Comandos | `.claude/commands/flow.md` y `speckit.*` (ficheros reales) | sin verificar | seguir `flow.md` paso a paso |
